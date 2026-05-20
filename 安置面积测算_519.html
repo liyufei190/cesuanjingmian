@@ -1,0 +1,3262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>安置面积测算系统</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+:root {
+  --void:#04080f; --deep:#080f1e; --panel:#0d1829; --card:#111f35; --elevated:#162540;
+  --hover:#1a2d4a; --border:#1c3354; --border-hi:#2a5298;
+  --accent:#2563eb; --accent-hi:#3b82f6; --accent-lo:#1d4ed8;
+  --cyan:#0891b2; --cyan-hi:#06b6d4;
+  --green:#059669; --green-hi:#10b981;
+  --amber:#d97706; --amber-hi:#f59e0b;
+  --red:#dc2626; --red-hi:#ef4444;
+  --purple:#7c3aed; --purple-hi:#8b5cf6;
+  --txt:#cbd5e1; --txt-hi:#f1f5f9; --txt-lo:#64748b; --txt-dim:#334155;
+  --sidebar-w:230px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:'Noto Sans SC',sans-serif;background:var(--void);color:var(--txt);display:flex;}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--deep);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--border-hi);}
+
+/* ══════ SIDEBAR ══════ */
+#sidebar{
+  width:var(--sidebar-w);min-width:var(--sidebar-w);height:100vh;
+  background:var(--deep);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;position:relative;z-index:100;
+  overflow-y:auto;overflow-x:hidden;
+}
+.sb-brand{
+  padding:20px 16px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;min-height:72px;
+}
+.sb-logo{
+  width:36px;height:36px;border-radius:8px;
+  background:linear-gradient(135deg,var(--accent),var(--cyan-hi));
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;flex-shrink:0;overflow:hidden;cursor:pointer;
+  position:relative;
+}
+.sb-logo img{width:100%;height:100%;object-fit:cover;}
+.sb-logo .logo-upload-hint{
+  position:absolute;inset:0;background:rgba(0,0,0,0.6);
+  display:none;align-items:center;justify-content:center;font-size:10px;
+}
+.sb-logo:hover .logo-upload-hint{display:flex;}
+#logo-file-input{display:none;}
+.sb-names{flex:1;min-width:0;}
+.sb-title{font-size:13px;font-weight:700;color:var(--txt-hi);line-height:1.3;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sb-subtitle{font-size:10px;color:var(--txt-lo);margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+.sb-section{padding:12px 10px 4px;font-size:10px;letter-spacing:2px;
+  color:var(--txt-dim);text-transform:uppercase;font-family:'JetBrains Mono',monospace;}
+.sb-item{
+  display:flex;align-items:center;gap:9px;padding:8px 12px;
+  border-radius:6px;margin:1px 6px;cursor:pointer;
+  color:var(--txt-lo);font-size:13px;font-weight:400;
+  transition:all .15s;border:1px solid transparent;
+}
+.sb-item:hover{background:var(--hover);color:var(--txt);}
+.sb-item.active{
+  background:rgba(37,99,235,.15);color:var(--accent-hi);
+  border-color:rgba(37,99,235,.3);
+}
+.sb-item .icon{font-size:14px;width:16px;text-align:center;flex-shrink:0;}
+.sb-badge{
+  margin-left:auto;background:var(--accent-lo);color:#fff;
+  font-size:10px;padding:1px 6px;border-radius:10px;
+  font-family:'JetBrains Mono',monospace;
+}
+.sb-project-selector{
+  margin:8px 8px 4px;background:var(--panel);border:1px solid var(--border);
+  border-radius:6px;padding:8px 10px;cursor:pointer;
+  transition:border-color .15s;
+}
+.sb-project-selector:hover{border-color:var(--border-hi);}
+.sb-proj-label{font-size:10px;color:var(--txt-lo);margin-bottom:3px;
+  font-family:'JetBrains Mono',monospace;}
+.sb-proj-name{font-size:12px;color:var(--txt-hi);font-weight:500;
+  display:flex;align-items:center;justify-content:space-between;}
+
+.sb-footer{margin-top:auto;padding:12px 14px;border-top:1px solid var(--border);
+  font-size:10px;color:var(--txt-dim);font-family:'JetBrains Mono',monospace;line-height:1.8;}
+
+/* ══════ MAIN ══════ */
+#main{flex:1;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+
+/* ── TOPBAR ── */
+#topbar{
+  height:52px;min-height:52px;background:var(--deep);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 24px;gap:12px;
+  position:relative;z-index:50;
+}
+.tb-path{font-family:'JetBrains Mono',monospace;font-size:11px;
+  color:var(--txt-lo);display:flex;align-items:center;gap:6px;}
+.tb-path .sep{opacity:.4;}
+.tb-title{font-size:14px;font-weight:600;color:var(--txt-hi);}
+.tb-actions{margin-left:auto;display:flex;gap:8px;align-items:center;}
+
+/* ── PAGE CONTENT ── */
+#content{flex:1;overflow-y:auto;overflow-x:hidden;}
+.page{display:none;padding:24px;min-height:100%;}
+.page.active{display:block;}
+
+/* ══════ COMMON COMPONENTS ══════ */
+/* Section header */
+.sec-hdr{display:flex;align-items:center;gap:10px;margin-bottom:20px;}
+.sec-hdr .bar{width:3px;height:18px;border-radius:2px;
+  background:linear-gradient(180deg,var(--accent-hi),var(--cyan-hi));flex-shrink:0;}
+.sec-hdr h2{font-size:16px;font-weight:600;color:var(--txt-hi);}
+.sec-hdr .meta{margin-left:auto;font-size:11px;color:var(--txt-lo);
+  font-family:'JetBrains Mono',monospace;}
+
+/* Card */
+.card{background:var(--card);border:1px solid var(--border);
+  border-radius:10px;padding:18px 20px;margin-bottom:16px;}
+.card-hdr{font-size:11px;color:var(--cyan-hi);letter-spacing:1.5px;
+  text-transform:uppercase;font-family:'JetBrains Mono',monospace;
+  margin-bottom:14px;display:flex;align-items:center;gap:7px;}
+.card-hdr::before{content:'';display:inline-block;width:5px;height:5px;
+  background:var(--cyan-hi);border-radius:50%;box-shadow:0 0 6px var(--cyan-hi);}
+
+/* Grid */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;
+  border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;border:none;
+  transition:all .15s;font-family:'Noto Sans SC',sans-serif;white-space:nowrap;}
+.btn-primary{background:var(--accent);color:#fff;box-shadow:0 0 16px rgba(37,99,235,.3);}
+.btn-primary:hover{background:var(--accent-hi);box-shadow:0 0 24px rgba(37,99,235,.5);}
+.btn-secondary{background:var(--elevated);color:var(--txt);border:1px solid var(--border);}
+.btn-secondary:hover{border-color:var(--accent-hi);color:var(--accent-hi);}
+.btn-cyan{background:rgba(8,145,178,.15);color:var(--cyan-hi);border:1px solid rgba(8,145,178,.3);}
+.btn-cyan:hover{background:rgba(8,145,178,.25);}
+.btn-green{background:rgba(5,150,105,.15);color:var(--green-hi);border:1px solid rgba(5,150,105,.3);}
+.btn-green:hover{background:rgba(5,150,105,.25);}
+.btn-red{background:rgba(220,38,38,.15);color:var(--red-hi);border:1px solid rgba(220,38,38,.3);}
+.btn-red:hover{background:rgba(220,38,38,.25);}
+.btn-sm{padding:5px 10px;font-size:11px;}
+.btn-xs{padding:3px 8px;font-size:10px;}
+.btn-icon{padding:6px;border-radius:5px;}
+
+/* Form controls */
+.field{margin-bottom:12px;}
+.field label{display:block;font-size:11px;color:var(--txt-lo);margin-bottom:5px;}
+.inp{
+  width:100%;background:var(--deep);border:1px solid var(--border);
+  border-radius:6px;padding:7px 10px;color:var(--txt-hi);font-size:12px;
+  outline:none;transition:border-color .2s;font-family:'Noto Sans SC',sans-serif;
+}
+.inp:focus{border-color:var(--accent-hi);box-shadow:0 0 0 2px rgba(37,99,235,.15);}
+.inp-mono{font-family:'JetBrains Mono',monospace;}
+select.inp{cursor:pointer;}
+.inp-row{display:flex;gap:8px;align-items:center;}
+.inp-unit{font-size:11px;color:var(--txt-lo);white-space:nowrap;
+  font-family:'JetBrains Mono',monospace;}
+
+/* Toggle */
+.toggle-group{display:flex;background:var(--deep);border:1px solid var(--border);
+  border-radius:6px;overflow:hidden;}
+.tgl-btn{flex:1;padding:6px 10px;font-size:11px;font-weight:500;cursor:pointer;
+  background:none;border:none;color:var(--txt-lo);transition:all .15s;text-align:center;}
+.tgl-btn.active{background:rgba(37,99,235,.2);color:var(--accent-hi);
+  box-shadow:inset 0 0 0 1px rgba(37,99,235,.3);}
+
+/* Badge / Pill */
+.pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:12px;
+  font-size:10px;font-weight:600;font-family:'JetBrains Mono',monospace;white-space:nowrap;}
+.pill-blue{background:rgba(37,99,235,.15);color:var(--accent-hi);border:1px solid rgba(37,99,235,.3);}
+.pill-cyan{background:rgba(8,145,178,.15);color:var(--cyan-hi);border:1px solid rgba(8,145,178,.3);}
+.pill-amber{background:rgba(217,119,6,.15);color:var(--amber-hi);border:1px solid rgba(217,119,6,.3);}
+.pill-green{background:rgba(5,150,105,.15);color:var(--green-hi);border:1px solid rgba(5,150,105,.3);}
+.pill-red{background:rgba(220,38,38,.15);color:var(--red-hi);border:1px solid rgba(220,38,38,.3);}
+.pill-purple{background:rgba(124,58,237,.15);color:var(--purple-hi);border:1px solid rgba(124,58,237,.3);}
+
+/* Stat block */
+.stat{background:var(--deep);border:1px solid var(--border);border-radius:8px;padding:14px 16px;}
+.stat-val{font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:700;
+  color:var(--txt-hi);line-height:1;margin-bottom:4px;}
+.stat-lbl{font-size:11px;color:var(--txt-lo);}
+
+/* Table */
+.tbl-wrap{overflow:auto;border:1px solid var(--border);border-radius:8px;max-height:480px;}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+thead{position:sticky;top:0;z-index:10;}
+thead tr{background:var(--panel);border-bottom:1px solid var(--border);}
+th{padding:9px 10px;text-align:left;color:var(--txt-lo);font-weight:500;
+  font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.5px;white-space:nowrap;}
+td{padding:8px 10px;color:var(--txt);border-bottom:1px solid rgba(28,51,84,.3);white-space:nowrap;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(26,45,74,.3);}
+.td-m{font-family:'JetBrains Mono',monospace;font-size:11px;}
+.td-hi{color:var(--accent-hi)!important;font-family:'JetBrains Mono',monospace;font-weight:600;}
+.td-ok{color:var(--green-hi)!important;font-family:'JetBrains Mono',monospace;}
+.td-warn{color:var(--amber-hi)!important;font-family:'JetBrains Mono',monospace;}
+.td-err{color:var(--red-hi)!important;font-family:'JetBrains Mono',monospace;}
+tr.row-err td{background:rgba(220,38,38,.04);}
+tr.row-warn td{background:rgba(217,119,6,.04);}
+
+/* Upload zone */
+.upload-zone{
+  border:2px dashed var(--border);border-radius:10px;padding:40px 24px;
+  text-align:center;cursor:pointer;transition:all .2s;position:relative;
+}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent-hi);
+  background:rgba(37,99,235,.04);}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.uz-icon{font-size:40px;margin-bottom:10px;opacity:.5;}
+.uz-title{font-size:14px;font-weight:500;color:var(--txt);margin-bottom:4px;}
+.uz-sub{font-size:11px;color:var(--txt-lo);}
+
+/* Divider */
+.div{height:1px;background:var(--border);margin:16px 0;opacity:.5;}
+
+/* Empty state */
+.empty{text-align:center;padding:48px 24px;color:var(--txt-lo);}
+.empty .ei{font-size:40px;opacity:.4;margin-bottom:10px;}
+.empty .em{font-size:12px;}
+
+/* Pagination */
+.pager{display:flex;align-items:center;gap:6px;margin-top:12px;justify-content:flex-end;}
+.pg-btn{width:28px;height:28px;display:flex;align-items:center;justify-content:center;
+  border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:11px;
+  color:var(--txt-lo);background:var(--card);transition:all .15s;
+  font-family:'JetBrains Mono',monospace;}
+.pg-btn:hover,.pg-btn.cur{border-color:var(--accent-hi);color:var(--accent-hi);
+  background:rgba(37,99,235,.1);}
+.pg-info{font-size:10px;color:var(--txt-dim);font-family:'JetBrains Mono',monospace;}
+
+/* Filter bar */
+.fbar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;}
+
+/* Logic expand */
+.logic-btn{background:none;border:1px solid var(--border);color:var(--txt-dim);
+  font-size:10px;padding:2px 7px;border-radius:3px;cursor:pointer;
+  font-family:'JetBrains Mono',monospace;transition:all .15s;}
+.logic-btn:hover{border-color:var(--accent-hi);color:var(--accent-hi);}
+.logic-pop{
+  position:absolute;z-index:300;width:360px;
+  background:var(--void);border:1px solid var(--border-hi);
+  border-radius:8px;padding:12px 14px;
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  color:var(--txt);line-height:2;
+  box-shadow:0 12px 40px rgba(0,0,0,.6);
+  display:none;
+}
+.lp-step{color:var(--cyan-hi);}
+.lp-val{color:var(--accent-hi);}
+.lp-warn{color:var(--amber-hi);}
+.lp-err{color:var(--red-hi);}
+
+/* Toast */
+#toast{position:fixed;bottom:20px;right:20px;background:var(--card);
+  border:1px solid var(--border);border-radius:8px;padding:10px 16px;
+  font-size:12px;color:var(--txt);z-index:9999;
+  transform:translateY(80px);opacity:0;transition:all .3s;
+  max-width:300px;box-shadow:0 8px 24px rgba(0,0,0,.5);}
+#toast.show{transform:translateY(0);opacity:1;}
+#toast.ok{border-color:var(--green-hi);color:var(--green-hi);}
+#toast.err{border-color:var(--red-hi);color:var(--red-hi);}
+#toast.warn{border-color:var(--amber-hi);color:var(--amber-hi);}
+
+/* Modal */
+#modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:500;
+  display:none;align-items:center;justify-content:center;}
+#modal-overlay.show{display:flex;}
+.modal{background:var(--panel);border:1px solid var(--border-hi);border-radius:12px;
+  padding:24px;width:560px;max-width:95vw;max-height:85vh;overflow-y:auto;
+  box-shadow:0 24px 64px rgba(0,0,0,.6);}
+.modal-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+.modal-title{font-size:15px;font-weight:600;color:var(--txt-hi);}
+.modal-close{background:none;border:none;color:var(--txt-lo);font-size:18px;
+  cursor:pointer;padding:2px 6px;border-radius:4px;}
+.modal-close:hover{background:var(--hover);color:var(--txt-hi);}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;padding-top:16px;
+  border-top:1px solid var(--border);}
+
+/* ══════ PAGE-SPECIFIC: DASHBOARD ══════ */
+.proj-banner{
+  background:linear-gradient(135deg,var(--card) 0%,var(--elevated) 100%);
+  border:1px solid var(--border-hi);border-radius:12px;padding:20px 24px;
+  margin-bottom:20px;display:flex;align-items:center;gap:16px;
+}
+.proj-banner .pb-icon{
+  width:48px;height:48px;border-radius:10px;overflow:hidden;
+  background:linear-gradient(135deg,var(--accent),var(--cyan-hi));
+  display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;
+}
+.proj-banner .pb-icon img{width:100%;height:100%;object-fit:cover;}
+.proj-banner .pb-name{font-size:18px;font-weight:700;color:var(--txt-hi);}
+.proj-banner .pb-sub{font-size:12px;color:var(--txt-lo);margin-top:2px;}
+.proj-banner .pb-meta{margin-left:auto;text-align:right;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--txt-lo);}
+
+.rule-card{
+  background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:16px 18px;position:relative;overflow:hidden;
+}
+.rule-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+}
+.rule-card.rc-a::before{background:linear-gradient(90deg,var(--cyan),var(--cyan-hi));}
+.rule-card.rc-b::before{background:linear-gradient(90deg,var(--accent),var(--accent-hi));}
+.rule-card.rc-c::before{background:linear-gradient(90deg,var(--amber),var(--amber-hi));}
+.rule-card.rc-custom::before{background:linear-gradient(90deg,var(--purple),var(--purple-hi));}
+.rc-name{font-size:13px;font-weight:600;color:var(--txt-hi);margin-bottom:4px;}
+.rc-types{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;}
+.rc-formula-box{
+  background:var(--void);border:1px solid var(--border);border-radius:5px;
+  padding:7px 10px;font-family:'JetBrains Mono',monospace;font-size:11px;
+  color:var(--accent-hi);margin-bottom:8px;line-height:1.6;
+}
+.rc-formula-label{font-size:10px;color:var(--txt-lo);margin-bottom:3px;}
+.rc-params{display:flex;gap:6px;flex-wrap:wrap;}
+.rc-param{font-size:10px;color:var(--txt-lo);background:var(--deep);
+  padding:2px 7px;border-radius:4px;font-family:'JetBrains Mono',monospace;}
+.rc-param span{color:var(--txt);}
+.rc-hits{position:absolute;top:12px;right:14px;font-family:'JetBrains Mono',monospace;
+  font-size:11px;color:var(--txt-lo);}
+.rc-hits strong{color:var(--txt-hi);}
+
+/* ══════ PAGE-SPECIFIC: RULES ══════ */
+.rule-editor{
+  background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:18px 20px;margin-bottom:12px;position:relative;
+}
+.re-hdr{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+.re-num{width:24px;height:24px;background:var(--accent-lo);color:#fff;
+  border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;flex-shrink:0;}
+.re-name{font-size:13px;font-weight:600;color:var(--txt-hi);flex:1;}
+.re-actions{display:flex;gap:6px;}
+
+.formula-display{
+  background:var(--void);border:1px solid var(--border-hi);border-radius:6px;
+  padding:10px 14px;margin:10px 0;
+}
+.fd-label{font-size:10px;color:var(--cyan-hi);letter-spacing:1px;
+  text-transform:uppercase;margin-bottom:5px;font-family:'JetBrains Mono',monospace;}
+.fd-formula{font-family:'JetBrains Mono',monospace;font-size:12px;
+  color:var(--accent-hi);line-height:1.7;}
+.fd-desc{font-size:11px;color:var(--txt-lo);margin-top:4px;}
+
+.param-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0;}
+.param-item{background:var(--deep);border:1px solid var(--border);border-radius:6px;padding:8px 10px;}
+.param-item label{font-size:10px;color:var(--txt-lo);display:block;margin-bottom:4px;
+  font-family:'JetBrains Mono',monospace;}
+.param-item input{
+  width:100%;background:none;border:none;outline:none;
+  color:var(--txt-hi);font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;
+}
+.param-item .unit{font-size:10px;color:var(--txt-dim);margin-top:2px;}
+
+.type-tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0;}
+.type-tag{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 9px;
+  background:var(--deep);border:1px solid var(--border);border-radius:4px;
+  font-size:11px;color:var(--txt);cursor:pointer;transition:all .15s;
+}
+.type-tag:hover{border-color:var(--accent-hi);}
+.type-tag .rm{color:var(--txt-dim);font-size:12px;}
+.type-tag:hover .rm{color:var(--red-hi);}
+.add-type-btn{font-size:11px;color:var(--accent-hi);cursor:pointer;
+  display:inline-flex;align-items:center;gap:3px;}
+
+/* ══════ PAGE-SPECIFIC: PARTITION ══════ */
+.partition-workspace{
+  background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:18px 20px;margin-bottom:16px;
+}
+.plan-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;align-items:center;}
+.plan-tab{
+  padding:5px 12px;border-radius:6px;font-size:12px;cursor:pointer;
+  background:var(--deep);border:1px solid var(--border);color:var(--txt-lo);
+  transition:all .15s;
+}
+.plan-tab.active{background:rgba(37,99,235,.2);color:var(--accent-hi);border-color:rgba(37,99,235,.3);}
+.plan-tab.add-plan{color:var(--green-hi);border-color:rgba(5,150,105,.3);}
+
+.partition-chart-area{position:relative;height:340px;margin:12px 0;}
+#partition-chart{width:100%!important;height:100%!important;}
+
+.dividers-list{margin-top:12px;}
+.divider-row{
+  display:flex;align-items:center;gap:8px;padding:6px 10px;
+  background:var(--deep);border:1px solid var(--border);border-radius:6px;margin-bottom:6px;
+}
+.divider-color{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.divider-val{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;color:var(--txt-hi);}
+.divider-name{flex:1;}
+.divider-stat{font-size:11px;color:var(--txt-lo);font-family:'JetBrains Mono',monospace;white-space:nowrap;}
+
+/* ══════ CHART PAGE ══════ */
+.chart-container{background:var(--deep);border:1px solid var(--border);
+  border-radius:10px;padding:18px;position:relative;height:380px;}
+#main-chart{width:100%!important;height:100%!important;}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav id="sidebar">
+  <div class="sb-brand">
+    <div class="sb-logo" onclick="document.getElementById('logo-file-input').click()" title="点击更换Logo">
+      <img id="sb-logo-img" src="" alt="" style="display:none">
+      <span id="sb-logo-icon">🏗</span>
+      <div class="logo-upload-hint">换图</div>
+    </div>
+    <input type="file" id="logo-file-input" accept="image/*" onchange="uploadLogo(event)">
+    <div class="sb-names">
+      <div class="sb-title" id="sb-sys-name">安置面积测算系统</div>
+      <div class="sb-subtitle" id="sb-proj-sub">请选择或创建项目</div>
+    </div>
+  </div>
+
+  <!-- Project selector -->
+  <div class="sb-project-selector" onclick="showPage('projects')">
+    <div class="sb-proj-label">CURRENT PROJECT</div>
+    <div class="sb-proj-name">
+      <span id="sb-proj-name">—</span>
+      <span style="color:var(--txt-dim);font-size:10px">▾</span>
+    </div>
+  </div>
+
+  <div class="sb-section">主功能</div>
+  <div class="sb-item" onclick="showPage('dashboard')" data-page="dashboard"><span class="icon">◈</span>数据总览</div>
+  <div class="sb-item" onclick="showPage('rules')" data-page="rules"><span class="icon">⚙</span>规则管理<span class="sb-badge" id="badge-rules">0</span></div>
+  <div class="sb-item" onclick="showPage('fields')" data-page="fields"><span class="icon">⇄</span>字段配置</div>
+  <div class="sb-item" onclick="showPage('import')" data-page="import"><span class="icon">⤒</span>数据导入</div>
+  <div class="sb-item" onclick="showPage('results')" data-page="results"><span class="icon">∑</span>测算结果<span class="sb-badge" id="badge-results">0</span></div>
+
+  <div class="sb-section">分析输出</div>
+  <div class="sb-item" onclick="showPage('chart')" data-page="chart"><span class="icon">▦</span>分布图表</div>
+  <div class="sb-item" onclick="showPage('partition')" data-page="partition"><span class="icon">⊹</span>划分工作台</div>
+  <div class="sb-item" onclick="showPage('output')" data-page="output"><span class="icon">⊞</span>输出统计</div>
+
+  <div class="sb-section">系统</div>
+  <div class="sb-item" onclick="showPage('projects')" data-page="projects"><span class="icon">📁</span>项目管理</div>
+  <div class="sb-item" onclick="showPage('settings')" data-page="settings"><span class="icon">◎</span>系统设置</div>
+
+  <div class="sb-footer">v2.0 · 功能版<br>数据存于本地浏览器</div>
+</nav>
+
+<!-- MAIN -->
+<div id="main">
+  <div id="topbar">
+    <div class="tb-path"><span id="tb-path-proj" style="color:var(--accent-hi)">—</span><span class="sep">›</span><span id="tb-path-page">数据总览</span></div>
+    <div class="tb-title" id="tb-title">数据总览</div>
+    <div class="tb-actions" id="tb-actions"></div>
+  </div>
+
+  <div id="content">
+    <!-- ══ PAGE: PROJECTS ══ -->
+    <div class="page" id="page-projects">
+      <div class="sec-hdr"><div class="bar"></div><h2>项目管理</h2><div class="meta" id="proj-meta">共 0 个项目</div></div>
+      <div style="margin-bottom:14px;display:flex;gap:8px;">
+        <button class="btn btn-primary" onclick="openNewProjectModal()">＋ 新建项目</button>
+      </div>
+      <div id="projects-list"></div>
+    </div>
+
+    <!-- ══ PAGE: DASHBOARD ══ -->
+    <div class="page" id="page-dashboard">
+      <div id="dash-banner"></div>
+      <div id="dash-data-status"></div>
+      <div class="sec-hdr" style="margin-top:8px"><div class="bar"></div><h2>当前规则配置</h2></div>
+      <div id="dash-rules" class="g2"></div>
+    </div>
+
+    <!-- ══ PAGE: RULES ══ -->
+    <div class="page" id="page-rules">
+      <div class="sec-hdr"><div class="bar"></div><h2>规则管理</h2>
+        <div class="meta" id="rules-meta">可为每种建筑类型配置独立规则</div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:16px;">
+        <button class="btn btn-primary" onclick="openRuleModal(null)">＋ 新增规则</button>
+        <button class="btn btn-secondary" onclick="openRuleModal(null,'copy')">复制已有规则</button>
+      </div>
+      <div id="rules-list"></div>
+      <div class="empty" id="rules-empty" style="display:none">
+        <div class="ei">⚙</div><div class="em">暂无规则，点击「新增规则」开始配置</div>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: FIELDS ══ -->
+    <div class="page" id="page-fields">
+      <div class="sec-hdr"><div class="bar"></div><h2>字段配置</h2>
+        <div class="meta">将Excel列名映射到系统字段</div>
+      </div>
+      <div class="card">
+        <div class="card-hdr">系统字段 ↔ Excel列名映射</div>
+        <p style="font-size:12px;color:var(--txt-lo);margin-bottom:14px;">
+          导入Excel后，系统会自动识别列名并填入右侧。如列名不匹配，手动修改即可。每个项目可独立配置。
+        </p>
+        <div id="field-map-table"></div>
+        <div style="margin-top:14px;display:flex;gap:8px;">
+          <button class="btn btn-primary" onclick="saveFieldMap()">✓ 保存映射</button>
+          <button class="btn btn-secondary" onclick="resetFieldMap()">↺ 恢复默认</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hdr">从文件自动识别列名</div>
+        <div class="upload-zone" style="padding:24px">
+          <input type="file" accept=".xlsx,.xls" onchange="autoDetectFields(event)">
+          <div class="uz-icon" style="font-size:28px">📋</div>
+          <div class="uz-title" style="font-size:13px">上传Excel文件，自动识别列名</div>
+          <div class="uz-sub">上传后自动填入右侧映射表，无需手动输入</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: IMPORT ══ -->
+    <div class="page" id="page-import">
+      <div class="sec-hdr"><div class="bar"></div><h2>数据导入</h2></div>
+      <div class="card">
+        <div class="card-hdr">上传台账文件</div>
+        <div class="upload-zone" id="import-zone">
+          <input type="file" accept=".xlsx,.xls" onchange="handleImport(event)" id="import-file-input">
+          <div class="uz-icon">📂</div>
+          <div class="uz-title">拖拽文件到此处，或点击选择</div>
+          <div class="uz-sub">支持 .xlsx / .xls 格式</div>
+        </div>
+        <div id="import-status" style="margin-top:10px;font-size:12px;color:var(--txt-lo);display:none;"></div>
+      </div>
+      <div class="card" id="import-preview-card" style="display:none">
+        <div class="card-hdr">数据预览</div>
+        <div id="import-preview-info" style="font-size:12px;color:var(--txt-lo);margin-bottom:10px;"></div>
+        <div class="tbl-wrap" id="import-preview-tbl" style="max-height:280px;"></div>
+        <div style="margin-top:12px;display:flex;gap:8px;">
+          <button class="btn btn-primary" onclick="runCalc()">∑ 开始测算</button>
+          <button class="btn btn-secondary" onclick="clearImport()">✕ 清除</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: RESULTS ══ -->
+    <div class="page" id="page-results">
+      <div class="sec-hdr"><div class="bar"></div><h2>测算结果</h2>
+        <div class="meta" id="results-meta">—</div>
+      </div>
+      <div id="results-summary" style="margin-bottom:16px;display:none"></div>
+      <div class="fbar">
+        <input class="inp" type="text" id="res-search" placeholder="搜索楼号/门牌…" oninput="filterResults()" style="width:160px;">
+        <select class="inp" id="res-filter-rule" onchange="filterResults()" style="width:160px;">
+          <option value="">全部规则</option>
+        </select>
+        <select class="inp" id="res-filter-status" onchange="filterResults()" style="width:120px;">
+          <option value="">全部状态</option>
+          <option value="ok">✓ 通过</option>
+          <option value="patch">△ 补足</option>
+          <option value="over">✕ 超限</option>
+          <option value="noncomp">◇ 需调整</option>
+        </select>
+        <button class="btn btn-cyan btn-sm" style="margin-left:auto" onclick="exportResults()">⤓ 导出Excel</button>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>编号</th><th>楼号</th><th>门牌号</th><th>建筑类型</th>
+            <th>匹配规则</th><th>居室</th>
+            <th>原使用面积</th><th>原建筑面积</th>
+            <th>安置面积</th><th>增量</th><th>状态</th><th>计算逻辑</th>
+          </tr></thead>
+          <tbody id="results-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="results-pager"></div>
+      <div class="empty" id="results-empty"><div class="ei">∑</div><div class="em">请先导入数据并运行测算</div></div>
+    </div>
+
+    <!-- ══ PAGE: CHART ══ -->
+    <div class="page" id="page-chart">
+      <div class="sec-hdr"><div class="bar"></div><h2>分布图表</h2></div>
+      <div class="g2" style="margin-bottom:16px;">
+        <div class="card">
+          <div class="card-hdr">图表设置</div>
+          <div class="field"><label>面积区间步长</label>
+            <div class="inp-row"><input class="inp inp-mono" type="number" id="chart-bin" value="5" min="1" max="20"><span class="inp-unit">m²</span></div>
+          </div>
+          <div class="field"><label>数据筛选</label>
+            <select class="inp" id="chart-filter-rule"><option value="">全部规则</option></select>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="renderMainChart()">↺ 刷新</button>
+        </div>
+        <div class="card">
+          <div class="card-hdr">分布统计</div>
+          <div id="chart-stats" style="font-family:'JetBrains Mono',monospace;font-size:12px;line-height:2.2;color:var(--txt-lo);">暂无数据</div>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="main-chart"></canvas>
+        <div class="empty" id="chart-empty"><div class="ei">▦</div><div class="em">请先完成测算</div></div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;">
+        <button class="btn btn-cyan btn-sm" onclick="exportChartPDF()">⤓ 导出PDF</button>
+        <button class="btn btn-green btn-sm" onclick="exportChartExcel()">⤓ 导出Excel</button>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: PARTITION ══ -->
+    <div class="page" id="page-partition">
+      <div class="sec-hdr"><div class="bar"></div><h2>划分工作台</h2>
+        <div class="meta">多方案对比 · 拖拽或输入精确分界值</div>
+      </div>
+      <div class="card">
+        <div class="card-hdr">划分方案</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" id="plan-tabs-row">
+          <div id="plan-tabs" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+          <button class="btn btn-green btn-sm" onclick="addPlan()">＋ 新建方案</button>
+        </div>
+      </div>
+
+      <div class="g2">
+        <div>
+          <div class="partition-workspace" id="partition-chart-card">
+            <div class="card-hdr">面积分布</div>
+            <div class="partition-chart-area">
+              <canvas id="partition-chart"></canvas>
+              <div class="empty" id="partition-empty"><div class="ei">⊹</div><div class="em">请先完成测算</div></div>
+            </div>
+            <div style="font-size:11px;color:var(--txt-lo);margin-top:8px;">
+              📌 在下方输入分界值，图表将实时显示各档位着色
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-hdr">档位配置</div>
+            <div style="margin-bottom:10px;display:flex;gap:8px;">
+              <button class="btn btn-secondary btn-sm" onclick="addDivider()">＋ 添加分界点</button>
+              <button class="btn btn-secondary btn-sm" onclick="autoSuggestDividers()">✦ 智能建议</button>
+            </div>
+            <div id="dividers-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-hdr">档位统计</div>
+            <div id="partition-stats"></div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <button class="btn btn-primary btn-sm" onclick="savePlan()">✓ 保存方案</button>
+            <button class="btn btn-cyan btn-sm" onclick="exportPartitionPDF()">⤓ PDF</button>
+            <button class="btn btn-green btn-sm" onclick="exportPartitionExcel()">⤓ Excel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: OUTPUT ══ -->
+    <div class="page" id="page-output">
+      <div class="sec-hdr"><div class="bar"></div><h2>输出统计表</h2></div>
+      <div class="card">
+        <div class="card-hdr">输出配置</div>
+        <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+          <div class="field" style="flex:1;min-width:200px;margin:0">
+            <label>选择划分方案</label>
+            <select class="inp" id="output-plan-sel"></select>
+          </div>
+          <button class="btn btn-primary" onclick="renderOutput()">⊞ 生成统计表</button>
+          <button class="btn btn-cyan" onclick="exportOutputExcel()">⤓ 导出Excel</button>
+          <button class="btn btn-green" onclick="exportOutputPDF()">⤓ 导出PDF</button>
+        </div>
+      </div>
+      <div id="output-content"><div class="empty"><div class="ei">⊞</div><div class="em">请先完成测算并保存划分方案</div></div></div>
+    </div>
+
+    <!-- ══ PAGE: SETTINGS ══ -->
+    <div class="page" id="page-settings">
+      <div class="sec-hdr"><div class="bar"></div><h2>系统设置</h2></div>
+      <div class="g2">
+        <div class="card">
+          <div class="card-hdr">品牌配置</div>
+          <div class="field"><label>系统名称</label>
+            <input class="inp" id="set-sys-name" type="text" placeholder="安置面积测算系统">
+          </div>
+          <div class="field"><label>系统Logo</label>
+            <div style="display:flex;gap:10px;align-items:center;">
+              <div id="set-logo-preview" style="width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--cyan-hi));display:flex;align-items:center;justify-content:center;font-size:22px;overflow:hidden;">
+                <img id="set-logo-img" src="" style="display:none;width:100%;height:100%;object-fit:cover">
+                <span id="set-logo-icon">🏗</span>
+              </div>
+              <div>
+                <button class="btn btn-secondary btn-sm" onclick="document.getElementById('set-logo-input').click()">上传Logo</button>
+                <button class="btn btn-secondary btn-sm" style="margin-left:6px" onclick="removeLogo()">移除</button>
+                <input type="file" id="set-logo-input" accept="image/*" style="display:none" onchange="uploadLogoFromSettings(event)">
+                <div style="font-size:10px;color:var(--txt-lo);margin-top:4px;">PNG / JPG / SVG，建议正方形</div>
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveSettings()">✓ 保存设置</button>
+        </div>
+        <div class="card">
+          <div class="card-hdr">数据管理</div>
+          <div style="font-size:12px;color:var(--txt-lo);margin-bottom:12px;">
+            数据存储在浏览器本地（localStorage），不会上传到任何服务器。
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button class="btn btn-cyan btn-sm" onclick="exportAllData()">⤓ 导出全部配置</button>
+            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('import-config-input').click()">⤒ 导入配置</button>
+            <input type="file" id="import-config-input" accept=".json" style="display:none" onchange="importAllData(event)">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL OVERLAY -->
+<div id="modal-overlay">
+  <div class="modal" id="modal-box">
+    <div class="modal-hdr">
+      <div class="modal-title" id="modal-title">标题</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modal-body"></div>
+    <div class="modal-footer" id="modal-footer"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════════
+   MODULE: STATE MANAGEMENT
+   全局状态，存储于 localStorage
+   ══════════════════════════════════════════════════════════ */
+const LS_KEY = 'calc_system_v2';
+let S = {
+  sysName: '安置面积测算系统',
+  logoDataUrl: null,
+  currentProjectId: null,
+  projects: {}  // { id: { name, createdAt, rules, fieldMap, rawData, calcResults, plans } }
+};
+
+function saveState() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch(e) { toast('存储空间不足，请导出数据后清理', 'err'); }
+}
+
+function loadState() {
+  try {
+    const d = localStorage.getItem(LS_KEY);
+    if (d) S = JSON.parse(d);
+  } catch(e) { console.warn('State load failed', e); }
+}
+
+function proj() {
+  if (!S.currentProjectId || !S.projects[S.currentProjectId]) return null;
+  return S.projects[S.currentProjectId];
+}
+
+function ensureProject() {
+  if (!proj()) { toast('请先选择或创建一个项目', 'err'); showPage('projects'); return false; }
+  return true;
+}
+
+/* ══════════════════════════════════════════════════════════
+   MODULE: DEFAULT FIELD MAP
+   系统标准字段 ↔ Excel列名 默认映射
+   ══════════════════════════════════════════════════════════ */
+const SYSTEM_FIELDS = [
+  { key:'arch_type',  label:'建筑类型',    hint:'如：50年代尖顶楼、平房、80年代平顶楼' },
+  { key:'suit_type',  label:'合居情况',    hint:'如：合居、一套' },
+  { key:'use_area',   label:'使用面积',    hint:'含厨卫的使用面积，单位m²' },
+  { key:'room_area',  label:'居室面积',    hint:'地毯面积/居室使用面积，单位m²' },
+  { key:'arch_area',  label:'建筑面积',    hint:'建筑面积，单位m²（80年代规则使用）' },
+  { key:'room_count', label:'居室间数',    hint:'如：1间、2间、3间' },
+  { key:'bld_no',     label:'楼号',        hint:'楼栋编号' },
+  { key:'unit_no',    label:'单元号',      hint:'单元编号' },
+  { key:'door_no',    label:'门牌号',      hint:'门牌号码' },
+  { key:'floor',      label:'所在层',      hint:'楼层' },
+  { key:'seq_no',     label:'编号',        hint:'序号' },
+  { key:'owner',      label:'产权单位',    hint:'产权单位名称' },
+  { key:'direction',  label:'居室朝向',    hint:'朝向说明' },
+];
+
+const DEFAULT_FIELD_MAP = {
+  arch_type:  '建筑类型',
+  suit_type:  '合居情况',
+  use_area:   '使用面积（含厨卫）',
+  room_area:  '居室面积（地毯面积）',
+  arch_area:  '建筑面积',
+  room_count: '居室间数',
+  bld_no:     '楼号',
+  unit_no:    '单元号',
+  door_no:    '门牌号',
+  floor:      '所在层',
+  seq_no:     '编号',
+  owner:      '产权单位',
+  direction:  '居室朝向',
+};
+
+function getFieldMap() {
+  return (proj() && proj().fieldMap) ? proj().fieldMap : {...DEFAULT_FIELD_MAP};
+}
+
+function getColName(key) {
+  const fm = getFieldMap();
+  return fm[key] || DEFAULT_FIELD_MAP[key] || key;
+}
+
+function getVal(row, key) {
+  const col = getColName(key);
+  const v = row[col];
+  if (v === null || v === undefined || v === '') return null;
+  return v;
+}
+
+function getNum(row, key) {
+  const v = getVal(row, key);
+  if (v === null) return null;
+  const n = parseFloat(v);
+  return isNaN(n) ? null : n;
+}
+
+function getStr(row, key) {
+  const v = getVal(row, key);
+  return v === null ? '' : String(v).trim();
+}
+
+/* ══════════════════════════════════════════════════════════
+   MODULE: BUILT-IN FORMULAS
+   ——————————————————————————————————————————————————————————
+   内置公式独立定义，参数通过 params 对象传入
+   如需修改公式逻辑，只改下方对应函数即可
+   ══════════════════════════════════════════════════════════ */
+
+// ─── 公式A · 非成套户型（50年代/平房/80年代合居）───────────
+// 公式：安置面积 = (居室使用面积 + base_ext) × coeff + bonus × coeff
+// 补足：安置面积 < min_area 则补足到 min_area
+// 校验基准：checkBase = (居室使用面积 + base_ext) × coeff（不含附加值）
+// 核算增量：安置面积 - checkBase
+// 上限：checkBase × max_ratio%
+// 注意：超限仅标记，结果本身不调整
+function formulaA(row, params) {
+  const roomArea = getNum(row, 'room_area');
+  const useArea  = getNum(row, 'use_area');
+  // 优先用居室面积（地毯面积），无则用使用面积
+  const baseArea = roomArea !== null ? roomArea : useArea;
+
+  if (baseArea === null) return errResult('缺少居室面积或使用面积');
+
+  const { coeff=1.333, base_ext=7, bonus=8, min_area=40, max_ratio=30 } = params;
+  const steps = [];
+
+  // Step 1: 计算安置面积
+  const settle0 = (baseArea + base_ext) * coeff + bonus * coeff;
+  steps.push(`① 安置面积 = (${baseArea} + ${base_ext}) × ${coeff} + ${bonus} × ${coeff} = ${fmt(settle0)}`);
+
+  // Step 2: 不足最小面积则补足
+  let settle = settle0;
+  let patched = false;
+  if (settle < min_area) {
+    steps.push(`② 计算值 ${fmt(settle)} < ${min_area} m²，补足至 ${min_area} m²`);
+    settle = min_area;
+    patched = true;
+  } else {
+    steps.push(`② ${fmt(settle)} ≥ ${min_area} m²，无需补足`);
+  }
+
+  // Step 3: 核算增量（校验基准 = (居室面积+扩展值)×系数，不含附加值部分）
+  const checkBase = (baseArea + base_ext) * coeff;
+  const checkInc  = settle - checkBase;
+  const limitInc  = checkBase * max_ratio / 100;
+  steps.push(`③ 校验基准 = (${baseArea} + ${base_ext}) × ${coeff} = ${fmt(checkBase)}`);
+  steps.push(`④ 核算增量 = ${fmt(settle)} - ${fmt(checkBase)} = ${fmt(checkInc)}`);
+  steps.push(`⑤ 增量上限 = ${fmt(checkBase)} × ${max_ratio}% = ${fmt(limitInc)}`);
+
+  // 状态数组：可同时触发多个
+  const statuses = [];
+  if (patched) statuses.push('patch'); // △ 补足
+  if (checkInc > limitInc + 0.01) {
+    steps.push(`⚠ 核算增量 ${fmt(checkInc)} 超出上限 ${fmt(limitInc)}（结果不调整，仅标记）`);
+    statuses.push('over'); // ✕ 超限
+  }
+  if (!statuses.length) statuses.push('ok');
+
+  return { settle: round2(settle), increment: round2(checkInc), checkBase: round2(checkBase),
+    useArea, archArea: null, statuses, status: statuses[0], steps };
+}
+
+// ─── 公式B · 成套户型（50年代/平房）────────────────────────
+// 有效面积：有建筑面积则直接用；否则用使用面积×coeff换算
+// 基准 = 有效面积（建筑面积）
+// 本户增量 = 基准 × max_ratio%（每户独立计算）
+// 安置建筑面积 = 基准 + 增量 = 基准 × 1.3
+// 补足：安置建筑面积 < min_area 则补足到 min_area
+// 不合规：安置建筑面积 × use_area_ratio < 原使用面积
+// 超限：核算增量 > 基准 × max_ratio%
+// 状态为数组，可同时触发多个
+function formulaB(row, params) {
+  const archArea = getNum(row, 'arch_area');
+  const useArea  = getNum(row, 'use_area');
+  const { coeff=1.333, min_area=40, max_ratio=30, use_area_ratio=0.63 } = params;
+  const steps = [];
+  const statuses = []; // 多状态数组
+
+  // Step 1: 确定有效基准面积（建筑面积）
+  let base, baseDesc;
+  if (archArea !== null) {
+    base = archArea;
+    baseDesc = `建筑面积 ${archArea}（直接使用，不换算）`;
+  } else if (useArea !== null) {
+    base = useArea * coeff;
+    baseDesc = `使用面积 ${useArea} × ${coeff} = ${fmt(base)}`;
+  } else {
+    return errResult('缺少使用面积或建筑面积');
+  }
+  steps.push(`① 基准面积 = ${baseDesc}`);
+
+  // Step 2: 本户增量 = 基准 × max_ratio%
+  const myInc = base * max_ratio / 100;
+  steps.push(`② 本户增量 = ${fmt(base)} × ${max_ratio}% = ${fmt(myInc)}`);
+
+  // Step 3: 安置建筑面积 = 基准 + 增量
+  let settle = base + myInc;
+  steps.push(`③ 安置建筑面积 = ${fmt(base)} + ${fmt(myInc)} = ${fmt(settle)}`);
+
+  // Step 4: 不足最小面积则补足
+  if (settle < min_area) {
+    steps.push(`④ 计算值 ${fmt(settle)} < ${min_area} m²，补足至 ${min_area} m²`);
+    settle = min_area;
+    statuses.push('patch'); // △ 补足
+  } else {
+    steps.push(`④ ${fmt(settle)} ≥ ${min_area} m²，无需补足`);
+  }
+
+  // Step 5: 校验安置使用面积 ≥ 原使用面积
+  // 安置使用面积 = 安置建筑面积 × use_area_ratio
+  const settleUseArea = settle * use_area_ratio;
+  if (useArea !== null) {
+    steps.push(`⑤ 安置使用面积 = ${fmt(settle)} × ${use_area_ratio} = ${fmt(settleUseArea)}`);
+    if (settleUseArea < useArea - 0.01) {
+      steps.push(`⚠ 安置使用面积 ${fmt(settleUseArea)} < 原使用面积 ${useArea}，需调整`);
+      statuses.push('noncomp'); // ◇ 需调整
+    } else {
+      steps.push(`⑤ 安置使用面积 ${fmt(settleUseArea)} ≥ 原使用面积 ${useArea}，合规`);
+    }
+  }
+
+  // Step 6: 校验核算增量
+  const checkInc = settle - base;
+  const limitInc = base * max_ratio / 100;
+  steps.push(`⑥ 核算增量 = ${fmt(settle)} - ${fmt(base)} = ${fmt(checkInc)}`);
+  steps.push(`⑦ 增量上限 = ${fmt(base)} × ${max_ratio}% = ${fmt(limitInc)}`);
+  if (checkInc > limitInc + 0.01) {
+    steps.push(`⚠ 核算增量 ${fmt(checkInc)} 超出上限 ${fmt(limitInc)}`);
+    statuses.push('over'); // ✕ 超限
+  }
+
+  if (!statuses.length) statuses.push('ok'); // ✓ 通过
+
+  return { settle: round2(settle), increment: round2(checkInc), checkBase: round2(base),
+    useArea, archArea: round2(base), settleUseArea: round2(settleUseArea),
+    statuses, status: statuses[0], steps };
+}
+
+// ─── 公式C · 成套户型（80年代）──────────────────────────────
+// 有效建筑面积：有建筑面积直接用；无则用使用面积×coeff换算
+// 本户增量 = 有效建筑面积 × max_ratio%（每户独立）
+// 安置面积 = 有效建筑面积 × (1 + max_ratio%) = 有效建筑面积 × 1.3
+// 无补足40逻辑
+// 校验：安置面积 ≥ 有效建筑面积（必然满足）；核算增量 ≤ 上限
+function formulaC(row, params) {
+  const archArea = getNum(row, 'arch_area');
+  const useArea  = getNum(row, 'use_area');
+  const { coeff=1.333, max_ratio=30 } = params;
+  const steps = [];
+
+  // Step 1: 确定有效建筑面积
+  // 有建筑面积直接用；无则用使用面积×coeff换算
+  let effArch, archDesc;
+  if (archArea !== null) {
+    effArch = archArea;
+    archDesc = `建筑面积 ${archArea}（直接使用，不换算）`;
+  } else if (useArea !== null) {
+    effArch = useArea * coeff;
+    archDesc = `使用面积 ${useArea} × ${coeff} = ${fmt(effArch)}（换算为建筑面积）`;
+  } else {
+    return errResult('缺少使用面积或建筑面积');
+  }
+  steps.push(`① 有效建筑面积 = ${archDesc}`);
+
+  // Step 2: 本户增量 = 有效建筑面积 × max_ratio%
+  const myInc = effArch * max_ratio / 100;
+  steps.push(`② 本户增量 = ${fmt(effArch)} × ${max_ratio}% = ${fmt(myInc)}`);
+
+  // Step 3: 安置面积 = 有效建筑面积 × 1.3（即建筑面积 + 30%增量）
+  let settle = effArch + myInc;
+  steps.push(`③ 安置面积 = ${fmt(effArch)} + ${fmt(myInc)} = ${fmt(settle)}（= 有效建筑面积 × ${(1 + max_ratio/100).toFixed(2)}）`);
+
+  // Step 4: 安置面积不得低于有效建筑面积（正常必然满足）
+  if (settle < effArch) {
+    steps.push(`④ 安置面积低于有效建筑面积，调整至 ${fmt(effArch)}`);
+    settle = effArch;
+  } else {
+    steps.push(`④ 安置面积 ${fmt(settle)} ≥ 有效建筑面积 ${fmt(effArch)}，满足`);
+  }
+
+  // Step 5: 校验核算增量（无补足40逻辑）
+  const checkInc = settle - effArch;
+  const limitInc = effArch * max_ratio / 100;
+  steps.push(`⑤ 核算增量 = ${fmt(settle)} - ${fmt(effArch)} = ${fmt(checkInc)}`);
+  steps.push(`⑥ 增量上限 = ${fmt(effArch)} × ${max_ratio}% = ${fmt(limitInc)}`);
+
+  const statuses = [];
+  if (checkInc > limitInc + 0.01) {
+    steps.push(`⚠ 核算增量 ${fmt(checkInc)} 超出上限 ${fmt(limitInc)}`);
+    statuses.push('over'); // ✕ 超限
+  }
+  if (!statuses.length) statuses.push('ok');
+
+  return { settle: round2(settle), increment: round2(checkInc), checkBase: round2(effArch),
+    useArea, archArea: effArch, statuses, status: statuses[0], steps };
+}
+
+// 公式元数据（界面显示用）
+const FORMULA_DEFS = {
+  A: {
+    id:'A',
+    name:'非成套户型——50年代/平房/80年代合居',
+    formula:'(居室使用面积 + 扩展值) × 系数 + 附加值 × 系数',
+    desc:'匹配条件：合居情况 = 合居（非成套）',
+    color:'--cyan-hi',
+    // 该公式要求合居情况字段值包含"合居"
+    matchSuitType: '合居',
+    params:[
+      { key:'coeff',     label:'面积系数',   default:1.333, unit:'倍', step:0.001 },
+      { key:'base_ext',  label:'扩展值',     default:7,     unit:'m²', step:0.5 },
+      { key:'bonus',     label:'附加值',     default:8,     unit:'m²', step:0.5 },
+      { key:'min_area',  label:'最小补足面积', default:40,  unit:'m²', step:1 },
+      { key:'max_ratio', label:'增量上限',   default:30,    unit:'%',  step:1 },
+    ],
+    needsAlloc: false,
+  },
+  B: {
+    id:'B',
+    name:'成套户型——50年代/平房',
+    formula:'基准（建筑面积或使用面积×系数）× 1.3，安置使用面积校验',
+    desc:'匹配条件：合居情况 = 一套，建筑类型含 50年代 或 平房',
+    color:'--accent-hi',
+    matchSuitType: '一套',
+    params:[
+      { key:'coeff',          label:'面积系数',         default:1.333, unit:'倍', step:0.001 },
+      { key:'min_area',       label:'最小补足面积',     default:40,    unit:'m²', step:1 },
+      { key:'max_ratio',      label:'增量上限',         default:30,    unit:'%',  step:1 },
+      { key:'use_area_ratio', label:'建筑→使用面积系数', default:0.63,  unit:'倍', step:0.01 },
+    ],
+  },
+  C: {
+    id:'C',
+    name:'成套户型——80年代',
+    formula:'有效建筑面积 × 1.3，无补足40逻辑',
+    desc:'匹配条件：合居情况 = 一套，建筑类型含 80年代',
+    color:'--amber-hi',
+    matchSuitType: '一套',
+    params:[
+      { key:'coeff',     label:'面积系数',   default:1.333, unit:'倍', step:0.001 },
+      { key:'max_ratio', label:'增量比例',   default:30,    unit:'%',  step:1 },
+    ],
+  },
+};
+
+/* ══════════════════════════════════════════════════════════
+   MODULE: CALCULATION ENGINE
+   ══════════════════════════════════════════════════════════ */
+function runCalc() {
+  if (!ensureProject()) return;
+  const p = proj();
+  if (!p.rawData || !p.rawData.length) { toast('请先导入数据', 'err'); return; }
+  if (!p.rules || !p.rules.length) { toast('请先配置计算规则', 'err'); showPage('rules'); return; }
+
+  const rows = p.rawData;
+  const rules = p.rules;
+
+  // 每行独立匹配规则并计算
+  const rowRuleMap = rows.map(row => matchRule(row, rules));
+
+  const results = rows.map((row, i) => {
+    const rule = rowRuleMap[i];
+    if (!rule) {
+      return { _row: row, _idx: i, ruleName: '未匹配', ruleId: null,
+        settle: null, increment: null, useArea: null, archArea: null,
+        statuses: ['err'], status: 'err', steps: ['未找到匹配规则，请检查规则配置'] };
+    }
+    const result = calcRow(row, rule);
+    return { ...result, _row: row, _idx: i, ruleName: rule.name, ruleId: rule.id,
+      formulaType: rule.formulaType };
+  });
+
+  p.calcResults = results;
+  saveState();
+
+  const total = results.length;
+  const passCount = results.filter(r => (r.statuses||[r.status]).includes('ok') && (r.statuses||[]).length===1).length;
+  toast(`测算完成：共 ${total} 户，通过 ${passCount} 户`, 'ok');
+  document.getElementById('badge-results').textContent = total;
+  showPage('results');
+}
+
+function matchRule(row, rules) {
+  // 匹配规则：同时比对 建筑类型 + 合居情况（成套/非成套的核心判断）
+  const archType = getStr(row, 'arch_type');
+  const suitType = getStr(row, 'suit_type');
+
+  for (const rule of rules) {
+    const archTypes = rule.archTypes || [];
+    const fd = FORMULA_DEFS[rule.formulaType];
+
+    // ① 检查建筑类型匹配（空列表 = 匹配全部类型）
+    const archMatch = archTypes.length === 0 ||
+      archTypes.some(t => archType === t || archType.includes(t) || t.includes(archType));
+
+    // ② 检查合居情况匹配
+    //    - 规则配置了 suitTypeFilter（手动设置优先）
+    //    - 否则使用公式默认的 matchSuitType
+    const suitFilter = rule.suitTypeFilter !== undefined ? rule.suitTypeFilter : (fd?.matchSuitType || '');
+    const suitMatch = !suitFilter || suitType.includes(suitFilter) || suitFilter.includes(suitType);
+
+    if (archMatch && suitMatch) return rule;
+  }
+  return null;
+}
+
+function calcGroupAlloc(grp, rule) {
+  // Returns a map of rowIdx -> { myIncrement, allocDesc }
+  const allocMap = {};
+  const params = rule.params || {};
+  const mode = params.alloc_mode || 'equal';
+  const maxRatio = params.max_ratio || 30;
+  const coeff = params.coeff || 1.333;
+
+  if (!grp.length) return allocMap;
+
+  if (rule.formulaType === 'B') {
+    // Total increment = sum(useArea * coeff) - sum(useArea)
+    const areas = grp.map(g => getNum(g.row, 'use_area') || 0);
+    const totalBase = areas.reduce((s, a) => s + a * coeff, 0);
+    const totalOrig = areas.reduce((s, a) => s + a, 0);
+    const totalInc = totalBase - totalOrig;
+
+    grp.forEach((g, i) => {
+      const ua = getNum(g.row, 'use_area') || 0;
+      let myInc;
+      if (mode === 'equal') {
+        myInc = totalInc / grp.length;
+        allocMap[g.idx] = { myIncrement: myInc, allocDesc: `等额均摊(${fmt(myInc)})` };
+      } else {
+        const share = totalOrig > 0 ? ua / totalOrig : 1 / grp.length;
+        myInc = totalInc * share;
+        allocMap[g.idx] = { myIncrement: myInc, allocDesc: `按面积比例(占${pct(share)})` };
+      }
+    });
+
+  } else if (rule.formulaType === 'C') {
+    const archAreas = grp.map(g => getNum(g.row, 'arch_area') || 0);
+    const totalArch = archAreas.reduce((s, a) => s + a, 0);
+    const totalInc = totalArch * maxRatio / 100;
+
+    grp.forEach((g, i) => {
+      const aa = getNum(g.row, 'arch_area') || 0;
+      let myInc;
+      if (mode === 'equal') {
+        myInc = totalInc / grp.length;
+        allocMap[g.idx] = { myIncrement: myInc, allocDesc: `等额均摊(${fmt(myInc)})` };
+      } else {
+        const share = totalArch > 0 ? aa / totalArch : 1 / grp.length;
+        myInc = totalInc * share;
+        allocMap[g.idx] = { myIncrement: myInc, allocDesc: `按面积比例(占${pct(share)})` };
+      }
+    });
+  }
+
+  return allocMap;
+}
+
+// 每户独立计算，无跨行均摊逻辑
+function calcRow(row, rule) {
+  const params = rule.params || {};
+  switch (rule.formulaType) {
+    case 'A': return formulaA(row, params);
+    case 'B': return formulaB(row, params);
+    case 'C': return formulaC(row, params);
+    default:  return errResult('未知公式类型：' + rule.formulaType);
+  }
+}
+
+function errResult(msg) {
+  return { settle: null, increment: null, useArea: null, archArea: null, status: 'err', steps: [msg] };
+}
+
+/* ══════════════════════════════════════════════════════════
+   MODULE: PAGE RENDERING
+   ══════════════════════════════════════════════════════════ */
+
+// ── PROJECTS PAGE ──
+function renderProjectsPage() {
+  const list = document.getElementById('projects-list');
+  const ids = Object.keys(S.projects);
+  document.getElementById('proj-meta').textContent = `共 ${ids.length} 个项目`;
+  if (!ids.length) {
+    list.innerHTML = `<div class="empty"><div class="ei">📁</div><div class="em">暂无项目，点击「新建项目」开始</div></div>`;
+    return;
+  }
+  list.innerHTML = ids.map(id => {
+    const p = S.projects[id];
+    const rows = (p.rawData||[]).length;
+    const results = (p.calcResults||[]).length;
+    const rules = (p.rules||[]).length;
+    const isCur = id === S.currentProjectId;
+    return `<div class="card" style="display:flex;align-items:center;gap:14px;${isCur?'border-color:var(--accent-hi);':'' }">
+      <div style="font-size:28px">📁</div>
+      <div style="flex:1">
+        <div style="font-size:14px;font-weight:600;color:var(--txt-hi)">${esc(p.name)}</div>
+        <div style="font-size:11px;color:var(--txt-lo);margin-top:3px;font-family:'JetBrains Mono',monospace;">
+          规则${rules}条 · 数据${rows}户 · 结果${results}条 · 方案${(p.plans||[]).length}个
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${isCur ? '<span class="pill pill-green">当前项目</span>' : `<button class="btn btn-primary btn-sm" onclick="switchProject('${id}')">切换</button>`}
+        <button class="btn btn-secondary btn-sm" onclick="renameProject('${id}')">重命名</button>
+        <button class="btn btn-red btn-sm" onclick="deleteProject('${id}')">删除</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openNewProjectModal() {
+  openModal('新建项目', `
+    <div class="field"><label>项目名称</label><input class="inp" id="new-proj-name" placeholder="如：京棉安置项目" autofocus></div>
+  `, [
+    { label:'取消', cls:'btn-secondary', action:'closeModal()' },
+    { label:'创建', cls:'btn-primary', action:'createProject()' },
+  ]);
+}
+
+function createProject() {
+  const name = document.getElementById('new-proj-name').value.trim();
+  if (!name) { toast('请输入项目名称', 'err'); return; }
+  const id = 'proj_' + Date.now();
+
+  // 默认预置三条规则，对应三种户型
+  const defaultRules = [
+    {
+      id: 'rule_default_A',
+      name: '非成套户型——50年代/平房/80年代合居',
+      formulaType: 'A',
+      archTypes: ['50年代尖顶楼', '平房', '80年代平顶楼'],
+      suitTypeFilter: '合居',
+      params: { coeff:1.333, base_ext:7, bonus:8, min_area:40, max_ratio:30 },
+    },
+    {
+      id: 'rule_default_B',
+      name: '成套户型——50年代/平房',
+      formulaType: 'B',
+      archTypes: ['50年代尖顶楼', '平房'],
+      suitTypeFilter: '一套',
+      params: { coeff:1.333, min_area:40, max_ratio:30, alloc_mode:'equal' },
+    },
+    {
+      id: 'rule_default_C',
+      name: '成套户型——80年代',
+      formulaType: 'C',
+      archTypes: ['80年代平顶楼'],
+      suitTypeFilter: '一套',
+      params: { max_ratio:30, min_area:40, alloc_mode:'equal' },
+    },
+  ];
+
+  S.projects[id] = {
+    name, createdAt: new Date().toISOString(),
+    rules: defaultRules,
+    fieldMap: {...DEFAULT_FIELD_MAP},
+    rawData: [], calcResults: [], plans: []
+  };
+  S.currentProjectId = id;
+  saveState();
+  closeModal();
+  updateSidebar();
+  toast(`项目「${name}」创建成功，已预置默认规则`, 'ok');
+  showPage('dashboard');
+}
+
+function switchProject(id) {
+  S.currentProjectId = id;
+  saveState();
+  updateSidebar();
+  toast(`已切换到「${S.projects[id].name}」`, 'ok');
+  showPage('dashboard');
+}
+
+function renameProject(id) {
+  openModal('重命名项目', `
+    <div class="field"><label>新名称</label><input class="inp" id="rename-val" value="${esc(S.projects[id].name)}" autofocus></div>
+  `, [
+    { label:'取消', cls:'btn-secondary', action:'closeModal()' },
+    { label:'保存', cls:'btn-primary', action:`doRenameProject('${id}')` },
+  ]);
+}
+
+function doRenameProject(id) {
+  const val = document.getElementById('rename-val').value.trim();
+  if (!val) return;
+  S.projects[id].name = val;
+  saveState(); closeModal(); renderProjectsPage(); updateSidebar();
+  if (id === S.currentProjectId) renderDashboard();
+}
+
+function deleteProject(id) {
+  if (!confirm(`确定删除项目「${S.projects[id].name}」？数据将无法恢复。`)) return;
+  delete S.projects[id];
+  if (S.currentProjectId === id) {
+    const ids = Object.keys(S.projects);
+    S.currentProjectId = ids.length ? ids[0] : null;
+  }
+  saveState(); renderProjectsPage(); updateSidebar();
+  toast('项目已删除', 'warn');
+}
+
+// ── DASHBOARD PAGE ──
+function renderDashboard() {
+  const p = proj();
+  if (!p) {
+    document.getElementById('dash-banner').innerHTML = `<div class="empty"><div class="ei">📁</div><div class="em">请先选择或创建项目</div></div>`;
+    // dash-stats removed
+    document.getElementById('dash-rules').innerHTML = '';
+    document.getElementById('dash-data-status').innerHTML = '';
+    return;
+  }
+
+  // Banner
+  const logoHtml = S.logoDataUrl
+    ? `<img src="${S.logoDataUrl}" style="width:100%;height:100%;object-fit:cover">`
+    : '🏗';
+  document.getElementById('dash-banner').innerHTML = `
+    <div class="proj-banner">
+      <div class="pb-icon">${logoHtml}</div>
+      <div>
+        <div class="pb-name">${esc(p.name)}</div>
+        <div class="pb-sub">${esc(S.sysName)}</div>
+      </div>
+      <div class="pb-meta">
+        规则 ${(p.rules||[]).length} 条<br>
+        数据 ${(p.rawData||[]).length} 户<br>
+        结果 ${(p.calcResults||[]).length} 条
+      </div>
+    </div>`;
+
+  // 数据状态：总户数 + 字段质量 + 交叉分布表（移到banner后）
+  const raw = p.rawData || [];
+  if (!raw.length) {
+    document.getElementById('dash-data-status').innerHTML =
+      `<div class="empty" style="padding:24px"><div class="em">暂无数据，<a onclick="showPage('import')" style="color:var(--accent-hi);cursor:pointer">去导入</a></div></div>`;
+  } else {
+    // 交叉分布
+    const dist = {};
+    raw.forEach(row => {
+      const at = getStr(row, 'arch_type') || '未知';
+      const st = getStr(row, 'suit_type') || '未知';
+      if (!dist[at]) dist[at] = {};
+      dist[at][st] = (dist[at][st] || 0) + 1;
+    });
+    const allSuitTypes = [...new Set(raw.map(r => getStr(r, 'suit_type') || '未知'))].sort();
+    const rowsHtml = Object.entries(dist).map(([at, stMap]) => {
+      const total = Object.values(stMap).reduce((s,n)=>s+n,0);
+      const cells = allSuitTypes.map(st => {
+        const n = stMap[st] || 0;
+        const cls = st==='合居'?'td-warn':st==='一套'?'td-ok':'';
+        return `<td class="td-m ${cls}" style="text-align:center">${n||'—'}</td>`;
+      }).join('');
+      return `<tr><td><span class="pill pill-cyan" style="font-size:11px">${esc(at)}</span></td>${cells}<td class="td-hi" style="text-align:center">${total}</td></tr>`;
+    }).join('');
+
+    // 数据质量：有无建筑面积
+    const hasArch = raw.filter(r => getNum(r,'arch_area') !== null).length;
+    const hasUse  = raw.filter(r => getNum(r,'use_area') !== null).length;
+    const hasRoom = raw.filter(r => getNum(r,'room_area') !== null).length;
+
+    document.getElementById('dash-data-status').innerHTML = `
+      <div class="g4" style="margin-bottom:14px">
+        <div class="stat"><div class="stat-val" style="color:var(--accent-hi)">${raw.length}</div><div class="stat-lbl">已导入总户数</div></div>
+        <div class="stat"><div class="stat-val">${hasArch}</div><div class="stat-lbl">有建筑面积字段</div></div>
+        <div class="stat"><div class="stat-val">${hasUse}</div><div class="stat-lbl">有使用面积字段</div></div>
+        <div class="stat"><div class="stat-val">${hasRoom}</div><div class="stat-lbl">有居室面积字段</div></div>
+      </div>
+      <div class="card">
+        <div class="card-hdr">建筑类型 × 合居情况 分布</div>
+        <div class="tbl-wrap" style="max-height:none;">
+          <table>
+            <thead><tr>
+              <th>建筑类型</th>
+              ${allSuitTypes.map(st=>`<th style="text-align:center">${esc(st)}</th>`).join('')}
+              <th style="text-align:center">小计</th>
+            </tr></thead>
+            <tbody>
+              ${rowsHtml}
+              <tr style="background:var(--panel)">
+                <td style="color:var(--cyan-hi);font-weight:600">合计</td>
+                ${allSuitTypes.map(st => {
+                  const total = raw.filter(r => (getStr(r,'suit_type')||'未知') === st).length;
+                  return `<td class="td-hi" style="text-align:center">${total}</td>`;
+                }).join('')}
+                <td class="td-hi" style="text-align:center">${raw.length}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:16px;font-size:11px;color:var(--txt-lo);">
+          <span><span style="color:var(--amber-hi)">●</span> 合居 = 非成套（规则一）</span>
+          <span><span style="color:var(--green-hi)">●</span> 一套 = 成套（规则二/三）</span>
+        </div>
+      </div>`;
+  }
+
+  // 规则卡片（页面下方）
+  const results = p.calcResults || [];
+  const rules = p.rules || [];
+  if (!rules.length) {
+    document.getElementById('dash-rules').innerHTML = `<div class="empty" style="grid-column:span 2"><div class="ei">⚙</div><div class="em">暂无规则配置，<a onclick="showPage('rules')" style="color:var(--accent-hi);cursor:pointer">去配置</a></div></div>`;
+  } else {
+    document.getElementById('dash-rules').innerHTML = rules.map(rule => {
+      const fd = FORMULA_DEFS[rule.formulaType] || {};
+      const hits = results.filter(r => r.ruleId === rule.id).length;
+      const typeClass = rule.formulaType==='A'?'rc-a':rule.formulaType==='B'?'rc-b':'rc-c';
+      const params = rule.params || {};
+      const paramHtml = (fd.params||[]).map(pd => {
+        if (pd.type === 'toggle') {
+          const v = params[pd.key] || pd.default;
+          return `<span class="rc-param">${pd.label}<span>: ${v==='equal'?'等额':'按面积比例'}</span></span>`;
+        }
+        return `<span class="rc-param">${pd.label}<span>: ${params[pd.key]??pd.default}${pd.unit}</span></span>`;
+      }).join('');
+      const suitFilter = rule.suitTypeFilter !== undefined ? rule.suitTypeFilter : (fd.matchSuitType||'');
+      const suitPillCls = suitFilter==='合居'?'pill-cyan':suitFilter==='一套'?'pill-blue':'pill-amber';
+      return `<div class="rule-card ${typeClass}">
+        <div class="rc-hits">命中 <strong>${hits}</strong> 户</div>
+        <div class="rc-name">${esc(rule.name)}</div>
+        <div class="rc-types" style="margin-bottom:4px;">
+          <span style="font-size:10px;color:var(--txt-lo)">合居：</span>
+          <span class="pill ${suitPillCls}">${suitFilter||'不限'}</span>
+          <span style="font-size:10px;color:var(--txt-lo);margin-left:6px">类型：</span>
+          ${(rule.archTypes||[]).map(t=>`<span class="pill pill-cyan">${esc(t)}</span>`).join('') || '<span style="color:var(--txt-dim);font-size:10px">全部</span>'}
+        </div>
+        <div class="rc-formula-box">
+          <div class="rc-formula-label">${fd.name||''}</div>
+          <div>${fd.formula||''}</div>
+        </div>
+        <div class="rc-params">${paramHtml}</div>
+      </div>`;
+    }).join('');
+  }
+}
+
+// ── RULES PAGE ──
+function renderRulesPage() {
+  if (!ensureProject()) return;
+  const rules = proj().rules || [];
+  document.getElementById('badge-rules').textContent = rules.length;
+  const empty = document.getElementById('rules-empty');
+  const list = document.getElementById('rules-list');
+  if (!rules.length) { empty.style.display='block'; list.innerHTML=''; return; }
+  empty.style.display = 'none';
+  list.innerHTML = rules.map((rule, i) => {
+    const fd = FORMULA_DEFS[rule.formulaType] || {};
+    const params = rule.params || {};
+    const paramHtml = (fd.params||[]).map(pd => {
+      if (pd.type==='toggle') {
+        const v = params[pd.key]||pd.default;
+        return `<div class="param-item"><label>${pd.label}</label>
+          <div style="font-size:12px;color:var(--txt-hi)">${v==='equal'?'等额均摊':'按面积比例'}</div></div>`;
+      }
+      return `<div class="param-item"><label>${pd.label}</label>
+        <input type="number" value="${params[pd.key]??pd.default}" step="${pd.step}" onchange="updateRuleParam('${rule.id}','${pd.key}',this.value)">
+        <div class="unit">${pd.unit}</div></div>`;
+    }).join('');
+    const suitFilter = rule.suitTypeFilter !== undefined ? rule.suitTypeFilter : (fd.matchSuitType||'');
+    const suitPillCls = suitFilter==='合居' ? 'pill-cyan' : suitFilter==='一套' ? 'pill-blue' : 'pill-amber';
+    return `<div class="rule-editor">
+      <div class="re-hdr">
+        <div class="re-num">${i+1}</div>
+        <div class="re-name">${esc(rule.name)}</div>
+        <div class="re-actions">
+          <button class="btn btn-secondary btn-sm" onclick="openRuleModal('${rule.id}')">编辑</button>
+          <button class="btn btn-secondary btn-sm" onclick="copyRule('${rule.id}')">复制</button>
+          <button class="btn btn-red btn-sm" onclick="deleteRule('${rule.id}')">删除</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+        <span style="font-size:11px;color:var(--txt-lo)">合居情况：</span>
+        <span class="pill ${suitPillCls}">${suitFilter||'不限'}</span>
+        <span style="font-size:11px;color:var(--txt-lo);margin-left:8px">建筑类型：</span>
+        ${(rule.archTypes||[]).length
+          ? (rule.archTypes||[]).map(t=>`<span class="pill pill-cyan">${esc(t)}</span>`).join('')
+          : '<span style="color:var(--txt-dim);font-size:11px">全部类型</span>'}
+        ${!rule.archTypes?.length && !suitFilter ? '<span style="color:var(--red-hi);font-size:11px">⚠ 未设置任何匹配条件，将匹配全部数据</span>' : ''}
+      </div>
+      <div class="formula-display">
+        <div class="fd-label">使用公式</div>
+        <div class="fd-formula">${fd.name||rule.formulaType} — ${fd.formula||''}</div>
+        <div class="fd-desc">${fd.desc||''}</div>
+      </div>
+      <div class="param-grid">${paramHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+function openRuleModal(ruleId, mode) {
+  const isEdit = ruleId && mode !== 'copy';
+  const isCopy = mode === 'copy';
+  const rules = proj()?.rules || [];
+
+  let initialData = { name:'', formulaType:'A', archTypes:[], params:{} };
+  if (isEdit) {
+    const r = rules.find(r => r.id === ruleId);
+    if (r) initialData = JSON.parse(JSON.stringify(r));
+  }
+  if (isCopy && ruleId) {
+    const r = rules.find(r => r.id === ruleId);
+    if (r) { initialData = JSON.parse(JSON.stringify(r)); initialData.name = r.name + '（副本）'; }
+  }
+
+  // Collect all known arch types from data
+  const allTypes = collectArchTypes();
+
+  openModal(isEdit ? '编辑规则' : '新增规则', buildRuleModalHtml(initialData, allTypes), [
+    { label:'取消', cls:'btn-secondary', action:'closeModal()' },
+    { label: isEdit ? '保存' : '创建', cls:'btn-primary', action:`saveRuleFromModal('${isEdit ? ruleId : ''}')` },
+  ]);
+
+  // Init formula params display
+  updateFormulaDisplay();
+}
+
+function buildRuleModalHtml(data, allTypes) {
+  const formulaOpts = Object.values(FORMULA_DEFS).map(f =>
+    `<option value="${f.id}" ${data.formulaType===f.id?'selected':''}>${f.name}</option>`).join('');
+
+  const suitOptions = ['', '合居', '一套'];
+  const curSuit = data.suitTypeFilter !== undefined ? data.suitTypeFilter : (FORMULA_DEFS[data.formulaType]?.matchSuitType || '');
+  const suitSel = suitOptions.map(v =>
+    `<option value="${v}" ${curSuit===v?'selected':''}>${v||'不限（全部）'}</option>`).join('');
+
+  const typeCheckboxes = allTypes.length
+    ? allTypes.map(t => `<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;margin-bottom:4px;">
+        <input type="checkbox" value="${esc(t)}" ${(data.archTypes||[]).includes(t)?'checked':''} onchange="syncArchTypes()">
+        ${esc(t)}</label>`).join('')
+    : '<div style="font-size:11px;color:var(--txt-lo)">（导入数据后可自动识别，或手动输入）</div>';
+
+  return `
+    <div class="field"><label>规则名称</label>
+      <input class="inp" id="rm-name" value="${esc(data.name)}" placeholder="如：非成套规则"></div>
+    <div class="field"><label>使用公式</label>
+      <select class="inp" id="rm-formula" onchange="updateFormulaDisplay()">${formulaOpts}</select></div>
+    <div id="rm-formula-display" style="margin-bottom:12px;"></div>
+    <div class="field">
+      <label>合居情况匹配 <span style="color:var(--amber-hi);font-size:10px">★ 核心判断条件</span></label>
+      <select class="inp" id="rm-suit-type">${suitSel}</select>
+      <div style="font-size:11px;color:var(--txt-lo);margin-top:4px;">
+        合居情况直接决定成套/非成套，是规则匹配的核心条件
+      </div>
+    </div>
+    <div class="field"><label>匹配建筑类型（可多选，空=匹配全部）</label>
+      <div style="background:var(--deep);border:1px solid var(--border);border-radius:6px;padding:10px;max-height:140px;overflow-y:auto;">
+        ${typeCheckboxes}
+      </div>
+      <div style="margin-top:6px;display:flex;gap:6px;">
+        <input class="inp" id="rm-new-type" placeholder="手动输入建筑类型" style="flex:1">
+        <button class="btn btn-secondary btn-sm" onclick="addManualType()">添加</button>
+      </div>
+      <div id="rm-types-tags" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;">
+        ${(data.archTypes||[]).map(t=>`<span class="pill pill-blue">${esc(t)} <span style="cursor:pointer;margin-left:2px" onclick="removeManualType('${esc(t)}')">×</span></span>`).join('')}
+      </div>
+    </div>
+    <div id="rm-params"></div>
+  `;
+}
+
+let _rmArchTypes = [];
+function syncArchTypes() {
+  _rmArchTypes = [];
+  document.querySelectorAll('#modal-body input[type=checkbox]:checked').forEach(cb => {
+    if (!_rmArchTypes.includes(cb.value)) _rmArchTypes.push(cb.value);
+  });
+}
+
+function addManualType() {
+  const inp = document.getElementById('rm-new-type');
+  const val = inp.value.trim();
+  if (!val) return;
+  if (!_rmArchTypes.includes(val)) _rmArchTypes.push(val);
+  inp.value = '';
+  renderManualTypeTags();
+}
+
+function removeManualType(t) {
+  _rmArchTypes = _rmArchTypes.filter(x => x !== t);
+  renderManualTypeTags();
+}
+
+function renderManualTypeTags() {
+  const el = document.getElementById('rm-types-tags');
+  if (!el) return;
+  el.innerHTML = _rmArchTypes.map(t =>
+    `<span class="pill pill-blue">${esc(t)} <span style="cursor:pointer;margin-left:2px" onclick="removeManualType('${esc(t)}')">×</span></span>`
+  ).join('');
+}
+
+function updateFormulaDisplay() {
+  const sel = document.getElementById('rm-formula');
+  if (!sel) return;
+  const fid = sel.value;
+  const fd = FORMULA_DEFS[fid];
+  if (!fd) return;
+
+  document.getElementById('rm-formula-display').innerHTML = `
+    <div class="formula-display">
+      <div class="fd-label">${fd.name}</div>
+      <div class="fd-formula">${fd.formula}</div>
+      <div class="fd-desc">${fd.desc}</div>
+    </div>`;
+
+  // Build param inputs
+  const rules = proj()?.rules || [];
+  // Try to get existing params
+  const existingRule = rules.find(r => r.formulaType === fid);
+  const ep = existingRule?.params || {};
+
+  document.getElementById('rm-params').innerHTML = fd.params.map(pd => {
+    const val = ep[pd.key] ?? pd.default;
+    if (pd.type === 'toggle') {
+      return `<div class="field"><label>${pd.label}</label>
+        <div class="toggle-group">
+          ${pd.options.map(o => `<button class="tgl-btn ${val===o.v?'active':''}" onclick="setRmToggle('${pd.key}','${o.v}',this)">${o.l}</button>`).join('')}
+        </div></div>`;
+    }
+    return `<div class="field"><label>${pd.label}</label>
+      <div class="inp-row">
+        <input class="inp inp-mono" type="number" id="rmp-${pd.key}" value="${val}" step="${pd.step}">
+        <span class="inp-unit">${pd.unit}</span>
+      </div></div>`;
+  }).join('');
+
+  // Re-init toggle state tracking
+  _rmToggleState = {};
+  fd.params.forEach(pd => {
+    if (pd.type === 'toggle') _rmToggleState[pd.key] = ep[pd.key] || pd.default;
+  });
+}
+
+let _rmToggleState = {};
+function setRmToggle(key, val, btn) {
+  _rmToggleState[key] = val;
+  const group = btn.parentElement;
+  group.querySelectorAll('.tgl-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function saveRuleFromModal(existingId) {
+  const name = document.getElementById('rm-name').value.trim();
+  if (!name) { toast('请输入规则名称', 'err'); return; }
+  const formulaType = document.getElementById('rm-formula').value;
+  const fd = FORMULA_DEFS[formulaType];
+
+  // 读取合居情况匹配条件
+  const suitTypeFilter = document.getElementById('rm-suit-type')?.value ?? '';
+
+  // Collect all arch types (checkboxes + manual)
+  syncArchTypes();
+  const checkedTypes = [];
+  document.querySelectorAll('#modal-body input[type=checkbox]:checked').forEach(cb => {
+    if (!checkedTypes.includes(cb.value)) checkedTypes.push(cb.value);
+  });
+  const archTypes = [...new Set([...checkedTypes, ..._rmArchTypes])];
+
+  // Collect params
+  const params = {};
+  (fd?.params || []).forEach(pd => {
+    if (pd.type === 'toggle') {
+      params[pd.key] = _rmToggleState[pd.key] || pd.default;
+    } else {
+      const el = document.getElementById('rmp-' + pd.key);
+      params[pd.key] = el ? parseFloat(el.value) : pd.default;
+    }
+  });
+
+  const p = proj();
+  if (existingId) {
+    const idx = p.rules.findIndex(r => r.id === existingId);
+    if (idx >= 0) p.rules[idx] = { ...p.rules[idx], name, formulaType, archTypes, suitTypeFilter, params };
+  } else {
+    p.rules.push({ id: 'rule_' + Date.now(), name, formulaType, archTypes, suitTypeFilter, params });
+  }
+  saveState();
+  closeModal();
+  renderRulesPage();
+  renderDashboard();
+  // 方案A：有数据则自动重算
+  if (p.rawData && p.rawData.length) {
+    setTimeout(() => { runCalc(); toast('规则已更新，已自动重新测算', 'ok'); }, 100);
+  } else {
+    toast('规则已保存', 'ok');
+  }
+}
+
+function updateRuleParam(ruleId, paramKey, value) {
+  const p = proj(); if (!p) return;
+  const rule = p.rules.find(r => r.id === ruleId);
+  if (!rule) return;
+  if (!rule.params) rule.params = {};
+  rule.params[paramKey] = parseFloat(value);
+  saveState();
+  // 有数据则自动重算
+  if (p.rawData && p.rawData.length) {
+    clearTimeout(window._autoRecalcTimer);
+    window._autoRecalcTimer = setTimeout(() => {
+      runCalc();
+      toast('参数已更新，已自动重新测算', 'ok');
+    }, 800); // 防抖：连续修改时只触发一次
+  }
+}
+
+function copyRule(ruleId) {
+  const p = proj(); if (!p) return;
+  const rule = p.rules.find(r => r.id === ruleId);
+  if (!rule) return;
+  const copy = JSON.parse(JSON.stringify(rule));
+  copy.id = 'rule_' + Date.now();
+  copy.name = rule.name + '（副本）';
+  p.rules.push(copy);
+  saveState(); renderRulesPage();
+  toast('规则已复制', 'ok');
+}
+
+function deleteRule(ruleId) {
+  if (!confirm('确定删除该规则？')) return;
+  const p = proj(); if (!p) return;
+  p.rules = p.rules.filter(r => r.id !== ruleId);
+  saveState(); renderRulesPage(); renderDashboard();
+  toast('规则已删除', 'warn');
+}
+
+function collectArchTypes() {
+  const p = proj(); if (!p) return [];
+  const types = new Set();
+  (p.rawData||[]).forEach(row => {
+    const t = getStr(row, 'arch_type');
+    if (t) types.add(t);
+  });
+  (p.rules||[]).forEach(rule => {
+    (rule.archTypes||[]).forEach(t => types.add(t));
+  });
+  return [...types];
+}
+
+// ── FIELDS PAGE ──
+function renderFieldsPage() {
+  if (!ensureProject()) return;
+  const fm = getFieldMap();
+  const html = `<div style="overflow-x:auto;"><table style="width:100%">
+    <thead><tr><th>系统字段</th><th>说明</th><th>Excel列名（可编辑）</th></tr></thead>
+    <tbody>
+      ${SYSTEM_FIELDS.map(sf => `<tr>
+        <td><span class="pill pill-cyan">${sf.key}</span></td>
+        <td style="color:var(--txt-lo);font-size:11px">${sf.label} — ${sf.hint}</td>
+        <td><input class="inp inp-mono" id="fm-${sf.key}" value="${esc(fm[sf.key]||'')}" placeholder="${sf.label}" style="width:100%"></td>
+      </tr>`).join('')}
+    </tbody>
+  </table></div>`;
+  document.getElementById('field-map-table').innerHTML = html;
+}
+
+function saveFieldMap() {
+  if (!ensureProject()) return;
+  const fm = {};
+  SYSTEM_FIELDS.forEach(sf => {
+    const el = document.getElementById('fm-' + sf.key);
+    if (el) fm[sf.key] = el.value.trim();
+  });
+  proj().fieldMap = fm;
+  saveState();
+  toast('字段映射已保存', 'ok');
+}
+
+function resetFieldMap() {
+  SYSTEM_FIELDS.forEach(sf => {
+    const el = document.getElementById('fm-' + sf.key);
+    if (el) el.value = DEFAULT_FIELD_MAP[sf.key] || '';
+  });
+}
+
+function autoDetectFields(event) {
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const wb = XLSX.read(e.target.result, {type:'array'});
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, {defval:null});
+    if (!rows.length) return;
+    const cols = Object.keys(rows[0]);
+    // Auto-match: find closest column for each system field
+    SYSTEM_FIELDS.forEach(sf => {
+      const el = document.getElementById('fm-' + sf.key);
+      if (!el) return;
+      // Try exact match first
+      const exact = cols.find(c => c === DEFAULT_FIELD_MAP[sf.key] || c.includes(sf.label));
+      if (exact) el.value = exact;
+    });
+    toast(`已识别 ${cols.length} 个列名，请确认映射`, 'ok');
+  };
+  reader.readAsArrayBuffer(file);
+  event.target.value = '';
+}
+
+// ── IMPORT PAGE ──
+function handleImport(event) {
+  if (!ensureProject()) return;
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, {type:'array'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {defval:null});
+      if (!rows.length) { toast('文件没有数据', 'err'); return; }
+
+      proj().rawData = rows;
+      proj().calcResults = [];
+      saveState();
+
+      const st = document.getElementById('import-status');
+      st.style.display = 'block';
+      st.innerHTML = `<span style="color:var(--green-hi)">✓ 已载入 ${rows.length} 行数据 · 文件：${esc(file.name)}</span>`;
+
+      // Preview with pagination - only show first 20 rows + pager
+      const card = document.getElementById('import-preview-card');
+      card.style.display = 'block';
+      _importPreviewPage = 1;
+      _importAllRows = rows;
+      renderImportPreview(rows, file.name);
+
+      renderDashboard();
+      updateSidebar();
+      toast(`成功导入 ${rows.length} 行数据`, 'ok');
+    } catch(err) {
+      toast('文件解析失败：' + err.message, 'err');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+  event.target.value = '';
+}
+
+let _importPreviewPage = 1;
+let _importAllRows = [];
+const IMPORT_PREVIEW_SIZE = 20;
+
+function renderImportPreview(rows, filename) {
+  const total = rows.length;
+  const cols = Object.keys(rows[0] || {});
+  const start = (_importPreviewPage - 1) * IMPORT_PREVIEW_SIZE;
+  const pageRows = rows.slice(start, start + IMPORT_PREVIEW_SIZE);
+  const pages = Math.ceil(total / IMPORT_PREVIEW_SIZE);
+
+  document.getElementById('import-preview-info').innerHTML =
+    `共 <b style="color:var(--accent-hi)">${total}</b> 行 · ${cols.length} 列` +
+    `<span style="margin-left:12px;color:var(--txt-lo);font-size:11px">预览第 ${start+1}–${Math.min(start+IMPORT_PREVIEW_SIZE,total)} 行</span>`;
+
+  const tblHtml = `<table><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead>
+    <tbody>${pageRows.map(r=>`<tr>${cols.map(c=>`<td class="td-m">${r[c]??'—'}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table>`;
+  document.getElementById('import-preview-tbl').innerHTML = tblHtml;
+
+  // Pager
+  let pagerHtml = `<div class="pager" style="margin-top:10px">
+    <span class="pg-info">共${total}行，每页${IMPORT_PREVIEW_SIZE}行</span>
+    <div class="pg-btn" onclick="importPreviewGoto(${Math.max(1,_importPreviewPage-1)})">‹</div>`;
+  for (let i=1;i<=pages;i++) {
+    if (i===1||i===pages||Math.abs(i-_importPreviewPage)<=2)
+      pagerHtml+=`<div class="pg-btn${i===_importPreviewPage?' cur':''}" onclick="importPreviewGoto(${i})">${i}</div>`;
+    else if (Math.abs(i-_importPreviewPage)===3) pagerHtml+=`<span class="pg-info">…</span>`;
+  }
+  pagerHtml += `<div class="pg-btn" onclick="importPreviewGoto(${Math.min(pages,_importPreviewPage+1)})">›</div></div>`;
+
+  // Append pager after table wrap
+  const existingPager = document.getElementById('import-preview-pager');
+  if (existingPager) existingPager.remove();
+  const pagerEl = document.createElement('div');
+  pagerEl.id = 'import-preview-pager';
+  pagerEl.innerHTML = pagerHtml;
+  document.getElementById('import-preview-tbl').after(pagerEl);
+}
+
+function importPreviewGoto(p) {
+  _importPreviewPage = p;
+  renderImportPreview(_importAllRows);
+}
+
+function clearImport() {
+  const p = proj(); if (!p) return;
+  p.rawData = []; p.calcResults = [];
+  _importAllRows = []; _importPreviewPage = 1;
+  saveState();
+  document.getElementById('import-preview-card').style.display = 'none';
+  document.getElementById('import-status').style.display = 'none';
+  document.getElementById('import-file-input').value = '';
+  renderDashboard();
+}
+
+
+/* ── 测算结果汇总统计区 ── */
+function renderResultsSummary(results) {
+  const el = document.getElementById('results-summary');
+  if (!el) return;
+  if (!results.length) { el.style.display='none'; return; }
+  el.style.display = 'block';
+
+  const grpA = results.filter(r => r.formulaType === 'A');
+  const grpB = results.filter(r => r.formulaType === 'B');
+  const grpC = results.filter(r => r.formulaType === 'C');
+
+  function sumSettle(g) { return round2(g.reduce((s,r)=>s+(r.settle||0),0)); }
+  function sumInc(g)    { return round2(g.reduce((s,r)=>s+(r.increment||0),0)); }
+  function calcLim(g)   { return round2(g.reduce((s,r)=>s+(r.checkBase||0)*0.3,0)); }
+  function cP(g) { return g.filter(r=>(r.statuses||[r.status]).includes('patch')).length; }
+  function cO(g) { return g.filter(r=>{const s=r.statuses||[r.status];return s.includes('over')&&!s.includes('patch');}).length; }
+  function cN(g) { return g.filter(r=>(r.statuses||[r.status]).includes('noncomp')).length; }
+
+  // 各规则数据
+  const d = {
+    A:{ settle:sumSettle(grpA), inc:sumInc(grpA), lim:calcLim(grpA), patch:cP(grpA), over:cO(grpA), noncomp:0, total:grpA.length },
+    B:{ settle:sumSettle(grpB), inc:sumInc(grpB), lim:calcLim(grpB), patch:cP(grpB), over:cO(grpB), noncomp:cN(grpB), total:grpB.length },
+    C:{ settle:sumSettle(grpC), inc:sumInc(grpC), lim:calcLim(grpC), patch:0,        over:cO(grpC), noncomp:0, total:grpC.length },
+  };
+  Object.values(d).forEach(x=>{ x.remain = round2(x.lim - x.inc); });
+
+  // 综合汇总数据
+  const t = {
+    total:  results.length,
+    settle: round2(d.A.settle + d.B.settle + d.C.settle),
+    inc:    round2(d.A.inc + d.B.inc + d.C.inc),
+    lim:    round2(d.A.lim + d.B.lim + d.C.lim),
+  };
+  t.remain = round2(t.lim - t.inc);
+
+  // ── 余量显示 ──
+  function remainCell(diff) {
+    return diff >= 0
+      ? `<div style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:var(--green-hi)">${diff} m²</div>
+         <div style="font-size:10px;color:var(--green-hi);margin-top:1px">未达上限</div>`
+      : `<div style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:var(--red-hi)">${diff} m²</div>
+         <div style="font-size:10px;color:var(--red-hi);margin-top:1px">超出上限</div>`;
+  }
+
+  // ── 综合汇总（大字，深色背景）──
+  let html = `<div style="background:var(--deep);border:1px solid var(--border-hi);border-radius:10px;
+    padding:18px 22px;margin-bottom:14px;">
+    <div style="font-size:11px;letter-spacing:2px;color:var(--txt-lo);font-family:'JetBrains Mono',monospace;margin-bottom:14px;font-weight:600">综合汇总</div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;">
+      ${[
+        [t.total,          '总户数',           ''],
+        [t.settle+' m²',   '安置总建筑面积',   ''],
+        ['+'+t.inc+' m²',  '总增量',           'color:var(--accent-hi)'],
+        [t.lim+' m²',      '总增量上限',       'color:var(--txt-lo)'],
+      ].map(([v,l,c])=>`<div style="flex:1;min-width:100px;padding:12px 14px;background:var(--card);border-radius:7px;border:1px solid var(--border)">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;${c};line-height:1">${v}</div>
+        <div style="font-size:11px;color:var(--txt-lo);margin-top:5px">${l}</div>
+      </div>`).join('')}
+      <div style="flex:1;min-width:100px;padding:12px 14px;background:var(--card);border-radius:7px;border:1px solid var(--border)">
+        ${remainCell(t.remain)}
+        <div style="font-size:11px;color:var(--txt-lo);margin-top:5px">总增量余量</div>
+      </div>
+    </div>
+  </div>`;
+
+  // ── 分项汇总：三列卡片 ──
+  const rules = [
+    { key:'A', color:'var(--cyan-hi)',   title:'规则一 · 非成套',          hasNoncomp:false, hasPatch:true  },
+    { key:'B', color:'var(--accent-hi)', title:'规则二 · 成套（50年代/平房）', hasNoncomp:true,  hasPatch:true  },
+    { key:'C', color:'var(--amber-hi)',  title:'规则三 · 成套（80年代）',   hasNoncomp:false, hasPatch:false },
+  ].filter(r => d[r.key].total > 0);
+
+  // 小指标块
+  function sm(v, lbl, c='color:var(--txt-hi)') {
+    return `<div style="margin-bottom:8px">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;${c};line-height:1.2">${v}</div>
+      <div style="font-size:10px;color:var(--txt-lo);margin-top:2px">${lbl}</div>
+    </div>`;
+  }
+
+  html += `<div style="display:grid;grid-template-columns:repeat(${rules.length},1fr);gap:12px;">`;
+
+  rules.forEach(r => {
+    const x = d[r.key];
+    html += `<div style="background:var(--card);border:1px solid var(--border);border-top:3px solid ${r.color};border-radius:8px;overflow:hidden;">
+      <!-- 标题 -->
+      <div style="padding:10px 14px;border-bottom:1px solid var(--border)">
+        <div style="font-size:11px;font-weight:600;color:${r.color};font-family:'JetBrains Mono',monospace;letter-spacing:1px">${r.title}</div>
+      </div>
+      <!-- 核心指标 -->
+      <div style="padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;border-bottom:1px dashed var(--border)">
+        ${sm(x.total,          '总户数')}
+        ${sm(x.settle+' m²',   '安置总建筑面积')}
+        ${sm('+'+x.inc+' m²',  '总增量',  'color:var(--accent-hi)')}
+        ${sm(x.lim+' m²',      '增量上限','color:var(--txt-lo)')}
+        <div style="margin-bottom:8px;grid-column:span 1">
+          ${remainCell(x.remain)}
+          <div style="font-size:10px;color:var(--txt-lo);margin-top:2px">增量余量</div>
+        </div>
+      </div>
+      <!-- 提醒指标 -->
+      <div style="padding:10px 14px;background:var(--deep);display:flex;gap:16px;flex-wrap:wrap;">
+        ${r.hasPatch
+          ? `<div style="display:flex;align-items:center;gap:5px">
+              <span style="font-size:11px;color:var(--amber-hi);font-weight:600">△ 补足</span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:${x.patch>0?'var(--amber-hi)':'var(--txt-lo)'}">${x.patch}</span>
+            </div>`
+          : `<div style="display:flex;align-items:center;gap:5px">
+              <span style="font-size:11px;color:var(--txt-dim)">△ 补足</span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--txt-dim)">—</span>
+            </div>`
+        }
+        <div style="display:flex;align-items:center;gap:5px">
+          <span style="font-size:11px;color:var(--red-hi);font-weight:600">✕ 超限</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:${x.over>0?'var(--red-hi)':'var(--txt-lo)'}">${x.over}</span>
+        </div>
+        ${r.hasNoncomp
+          ? `<div style="display:flex;align-items:center;gap:5px">
+              <span style="font-size:11px;color:var(--purple-hi);font-weight:600">◇ 需调整</span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:${x.noncomp>0?'var(--purple-hi)':'var(--txt-lo)'}">${x.noncomp}</span>
+            </div>`
+          : `<div style="display:flex;align-items:center;gap:5px">
+              <span style="font-size:11px;color:var(--txt-dim)">◇ 需调整</span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--txt-dim)">—</span>
+            </div>`
+        }
+      </div>
+    </div>`;
+  });
+
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+// ── RESULTS PAGE ──
+let _resFiltered = [];
+let _resPage = 1;
+const RES_PAGE_SIZE = 50;
+
+function renderResultsPage() {
+  if (!ensureProject()) return;
+  const results = proj().calcResults || [];
+  document.getElementById('badge-results').textContent = results.length;
+
+  // Build rule filter options
+  const rulesSel = document.getElementById('res-filter-rule');
+  const curRuleFilter = rulesSel.value;
+  const rules = proj().rules || [];
+  rulesSel.innerHTML = '<option value="">全部规则</option>' +
+    rules.map(r => `<option value="${r.id}" ${curRuleFilter===r.id?'selected':''}>${esc(r.name)}</option>`).join('') +
+    '<option value="_none">未匹配</option>';
+
+  if (!results.length) {
+    document.getElementById('results-empty').style.display = 'block';
+    document.getElementById('results-tbody').innerHTML = '';
+    
+    document.getElementById('results-pager').innerHTML = '';
+    document.getElementById('results-meta').textContent = '—';
+    return;
+  }
+  document.getElementById('results-empty').style.display = 'none';
+
+  // 汇总区
+  renderResultsSummary(results);
+
+  filterResults();
+}
+
+function filterResults() {
+  const p = proj(); if (!p) return;
+  const results = p.calcResults || [];
+  const search = document.getElementById('res-search')?.value?.toLowerCase() || '';
+  const ruleF = document.getElementById('res-filter-rule')?.value || '';
+  const statusF = document.getElementById('res-filter-status')?.value || '';
+
+  _resFiltered = results.filter(r => {
+    const row = r._row || {};
+    const bld = String(getStr(row,'bld_no')||'').toLowerCase();
+    const door = String(getStr(row,'door_no')||'').toLowerCase();
+    const seq = String(getStr(row,'seq_no')||'').toLowerCase();
+    const matchS = !search || bld.includes(search) || door.includes(search) || seq.includes(search);
+    const matchR = !ruleF || (ruleF==='_none' ? !r.ruleId : r.ruleId===ruleF);
+    const matchSt = !statusF || (r.statuses||[r.status]).includes(statusF);
+    return matchS && matchR && matchSt;
+  });
+
+  _resPage = 1;
+  document.getElementById('results-meta').textContent = `共 ${_resFiltered.length} 条`;
+  renderResultsTable();
+}
+
+function renderResultsTable() {
+  const start = (_resPage-1)*RES_PAGE_SIZE;
+  const pageData = _resFiltered.slice(start, start+RES_PAGE_SIZE);
+  const tbody = document.getElementById('results-tbody');
+
+  tbody.innerHTML = pageData.map((r, i) => {
+    const row = r._row || {};
+    const sts = r.statuses || [r.status];
+    // 优先级：补足 > 超限 > 不合规 > 通过，有补足只显示补足
+    const hasPatch   = sts.includes('patch');
+    const hasOver    = sts.includes('over');
+    const hasNoncomp = sts.includes('noncomp');
+    const hasErr     = sts.includes('err');
+    const rowCls = hasPatch ? 'row-warn' : (hasOver||hasNoncomp||hasErr) ? 'row-err' : '';
+    let displaySts;
+    if (hasPatch)        displaySts = ['patch'];
+    else if (hasOver)    displaySts = ['over'];
+    else if (hasNoncomp) displaySts = ['noncomp'];
+    else if (hasErr)     displaySts = ['err'];
+    else                 displaySts = ['ok'];
+    const statusHtml = displaySts.map(s => {
+      if (s==='ok')      return '<span class="td-ok">✓ 通过</span>';
+      if (s==='patch')   return '<span class="td-warn">△ 补足</span>';
+      if (s==='over')    return '<span class="td-err">✕ 超限</span>';
+      if (s==='noncomp') return '<span style="color:var(--purple-hi)">◇ 需调整</span>';
+      if (s==='err')     return '<span class="td-err">✕ 错误</span>';
+      return '';
+    }).join('');
+    const lid = `lp_${start+i}`;
+    const steps = r.steps || [];
+    const logicHtml = steps.map(s => {
+      if (s.startsWith('⚠')) return `<div class="lp-warn">${esc(s)}</div>`;
+      const m = s.match(/^([①②③④⑤⑥])(.*)/);
+      if (m) return `<div><span class="lp-step">${m[1]}</span><span>${esc(m[2])}</span></div>`;
+      return `<div class="lp-step">${esc(s)}</div>`;
+    }).join('');
+    return `<tr class="${rowCls}">
+      <td class="td-m">${getStr(row,'seq_no')||'—'}</td>
+      <td class="td-m">${getStr(row,'bld_no')||'—'}</td>
+      <td class="td-m">${getStr(row,'door_no')||'—'}</td>
+      <td><span class="pill pill-cyan" style="font-size:10px">${esc(getStr(row,'arch_type')||'—')}</span></td>
+      <td style="font-size:11px;color:var(--txt-lo)">${esc(r.ruleName||'未匹配')}</td>
+      <td class="td-m">${getStr(row,'room_count')||'—'}</td>
+      <td class="td-m">${r.useArea??'—'}</td>
+      <td class="td-m">${r.archArea??'—'}</td>
+      <td class="td-hi">${r.settle??'—'}</td>
+      <td class="td-m" style="color:${(r.increment||0)>0?'var(--green-hi)':'var(--txt-lo)'}">${r.increment!=null?(r.increment>0?'+':'')+r.increment:'—'}</td>
+      <td>${statusHtml}</td>
+      <td style="position:relative">
+        <button class="logic-btn" onclick="toggleLogic('${lid}',this)">展开</button>
+        <div class="logic-pop" id="${lid}">${logicHtml}</div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  renderResultsPager();
+}
+
+function toggleLogic(id, btn) {
+  document.querySelectorAll('.logic-pop').forEach(el => {
+    if (el.id !== id) { el.style.display='none'; }
+  });
+  document.querySelectorAll('.logic-btn').forEach(b => {
+    if (b !== btn) b.textContent = '展开';
+  });
+  const el = document.getElementById(id);
+  const open = el.style.display === 'block';
+  el.style.display = open ? 'none' : 'block';
+  btn.textContent = open ? '展开' : '收起';
+}
+
+function renderResultsPager() {
+  const total = _resFiltered.length;
+  const pages = Math.ceil(total/RES_PAGE_SIZE);
+  const pg = document.getElementById('results-pager');
+  if (pages <= 1) { pg.innerHTML = `<span class="pg-info">共 ${total} 条</span>`; return; }
+  let h = `<span class="pg-info">共${total}条</span>`;
+  h += `<div class="pg-btn" onclick="resGoto(${Math.max(1,_resPage-1)})">‹</div>`;
+  for (let i=1;i<=pages;i++) {
+    if (i===1||i===pages||Math.abs(i-_resPage)<=2)
+      h+=`<div class="pg-btn${i===_resPage?' cur':''}" onclick="resGoto(${i})">${i}</div>`;
+    else if (Math.abs(i-_resPage)===3) h+=`<span class="pg-info">…</span>`;
+  }
+  h += `<div class="pg-btn" onclick="resGoto(${Math.min(pages,_resPage+1)})">›</div>`;
+  pg.innerHTML = h;
+}
+function resGoto(p) { _resPage=p; renderResultsTable(); }
+
+// ── CHART PAGE ──
+let _mainChart = null;
+
+function renderChartPage() {
+  if (!ensureProject()) return;
+  const results = proj().calcResults || [];
+
+  // Populate rule filter
+  const ruleSel = document.getElementById('chart-filter-rule');
+  const rules = proj().rules || [];
+  ruleSel.innerHTML = '<option value="">全部规则</option>' +
+    rules.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('');
+
+  if (!results.length) { document.getElementById('chart-empty').style.display='block'; return; }
+  document.getElementById('chart-empty').style.display = 'none';
+  renderMainChart();
+}
+
+function renderMainChart() {
+  const p = proj(); if (!p) return;
+  const results = p.calcResults || [];
+  if (!results.length) return;
+
+  const binSize = parseInt(document.getElementById('chart-bin').value) || 5;
+  const ruleF = document.getElementById('chart-filter-rule').value;
+  const data = results.filter(r => r.settle!==null && (!ruleF || r.ruleId===ruleF));
+  const settles = data.map(r => r.settle);
+  if (!settles.length) return;
+
+  const mn = Math.floor(Math.min(...settles)/binSize)*binSize;
+  const mx = Math.ceil(Math.max(...settles)/binSize)*binSize;
+  const bins = [], labels = [], counts = [];
+  for (let i=mn; i<mx; i+=binSize) {
+    bins.push(i);
+    labels.push(`${i}~${i+binSize}`);
+    counts.push(settles.filter(v => v>=i && v<i+binSize).length);
+  }
+
+  // Stats
+  const avg = settles.reduce((a,b)=>a+b,0)/settles.length;
+  const sorted = [...settles].sort((a,b)=>a-b);
+  const med = sorted[Math.floor(sorted.length/2)];
+  document.getElementById('chart-stats').innerHTML =
+    `样本户数 <b style="color:var(--accent-hi)">${settles.length}</b><br>` +
+    `最小面积 <b style="color:var(--accent-hi)">${Math.min(...settles).toFixed(1)}</b> m²<br>` +
+    `最大面积 <b style="color:var(--accent-hi)">${Math.max(...settles).toFixed(1)}</b> m²<br>` +
+    `平均面积 <b style="color:var(--cyan-hi)">${avg.toFixed(1)}</b> m²<br>` +
+    `中位面积 <b style="color:var(--cyan-hi)">${med.toFixed(1)}</b> m²`;
+
+  if (_mainChart) _mainChart.destroy();
+  const ctx = document.getElementById('main-chart').getContext('2d');
+  _mainChart = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels,
+      datasets:[{
+        label:'户数',
+        data: counts,
+        backgroundColor: counts.map((_,i) => `hsla(${210+i*(30/Math.max(counts.length,1))},75%,60%,0.7)`),
+        borderColor: counts.map((_,i) => `hsla(${210+i*(30/Math.max(counts.length,1))},75%,70%,1)`),
+        borderWidth:1, borderRadius:3,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'#0d1829', borderColor:'#1c3354', borderWidth:1,
+          titleColor:'#3b82f6', bodyColor:'#94a3b8',
+          callbacks:{
+            title: i => `面积区间：${i[0].label} m²`,
+            label: i => `户数：${i.raw}（${(i.raw/settles.length*100).toFixed(1)}%）`
+          }
+        }
+      },
+      scales:{
+        x:{ ticks:{color:'#475569',font:{family:'JetBrains Mono',size:10},maxRotation:45}, grid:{color:'rgba(28,51,84,.3)'} },
+        y:{ ticks:{color:'#475569',font:{family:'JetBrains Mono',size:10}}, grid:{color:'rgba(28,51,84,.3)'},
+            title:{display:true,text:'户数',color:'#475569',font:{family:'JetBrains Mono',size:10}} }
+      }
+    }
+  });
+}
+
+// ── PARTITION PAGE ──
+let _partChart = null;
+
+// 调色板：每个档位一个颜色
+const PLAN_COLORS = [
+  'rgba(37,99,235,0.7)','rgba(8,145,178,0.7)','rgba(5,150,105,0.7)',
+  'rgba(217,119,6,0.7)','rgba(124,58,237,0.7)','rgba(220,38,38,0.7)',
+  'rgba(13,148,136,0.7)','rgba(190,18,60,0.7)',
+];
+const PLAN_BORDERS = PLAN_COLORS.map(c => c.replace('0.7','1'));
+const DEFAULT_TIER_NAMES = ['零居','一居','二居','三居','四居'];
+
+function renderPartitionPage() {
+  if (!ensureProject()) return;
+  const p = proj();
+  const results = p.calcResults || [];
+
+  renderPlanTabs();
+
+  if (!results.length) {
+    document.getElementById('partition-empty').style.display = 'block';
+    return;
+  }
+  document.getElementById('partition-empty').style.display = 'none';
+  renderPartitionChart();
+  renderDividersUI();
+  renderPartitionStats();
+}
+
+function renderPlanTabs() {
+  const p = proj(); if (!p) return;
+  const plans = p.plans || [];
+  if (!plans.length) {
+    // Create a default plan
+    p.plans = [{ id:'plan_0', name:'方案一', dividers:[], tierNames:[...DEFAULT_TIER_NAMES] }];
+    if (!p.currentPlanId) p.currentPlanId = 'plan_0';
+    saveState();
+  }
+  if (!p.currentPlanId) p.currentPlanId = p.plans[0].id;
+
+  document.getElementById('plan-tabs').innerHTML = p.plans.map(pl =>
+    `<div class="plan-tab ${pl.id===p.currentPlanId?'active':''}" onclick="switchPlan('${pl.id}')">
+      ${esc(pl.name)}
+      ${p.plans.length>1?`<span style="margin-left:4px;color:var(--txt-dim);cursor:pointer" onclick="event.stopPropagation();deletePlan('${pl.id}')">×</span>`:''}
+    </div>`
+  ).join('');
+}
+
+function addPlan() {
+  const p = proj(); if (!p) return;
+  const num = (p.plans||[]).length + 1;
+  const id = 'plan_' + Date.now();
+  if (!p.plans) p.plans = [];
+  p.plans.push({ id, name:`方案${['一','二','三','四','五','六','七','八','九','十'][num-1]||num}`, dividers:[], tierNames:[...DEFAULT_TIER_NAMES] });
+  p.currentPlanId = id;
+  saveState();
+  renderPlanTabs();
+  renderDividersUI();
+  renderPartitionStats();
+  renderPartitionChart();
+}
+
+function deletePlan(id) {
+  const p = proj(); if (!p) return;
+  if (p.plans.length <= 1) { toast('至少保留一个方案', 'warn'); return; }
+  p.plans = p.plans.filter(pl => pl.id !== id);
+  if (p.currentPlanId === id) p.currentPlanId = p.plans[0].id;
+  saveState(); renderPlanTabs(); renderDividersUI(); renderPartitionStats(); renderPartitionChart();
+}
+
+function switchPlan(id) {
+  const p = proj(); if (!p) return;
+  p.currentPlanId = id;
+  saveState();
+  renderPlanTabs(); renderDividersUI(); renderPartitionStats(); renderPartitionChart();
+}
+
+function getCurrentPlan() {
+  const p = proj(); if (!p) return null;
+  return (p.plans||[]).find(pl => pl.id === p.currentPlanId) || null;
+}
+
+function addDivider() {
+  const plan = getCurrentPlan(); if (!plan) return;
+  const results = proj().calcResults || [];
+  const settles = results.map(r=>r.settle).filter(v=>v!==null);
+  if (!settles.length) return;
+  // Suggest a value in the middle of unused range
+  const existing = plan.dividers.map(d=>d.value).sort((a,b)=>a-b);
+  const mn = Math.min(...settles), mx = Math.max(...settles);
+  let newVal = Math.round((mn + mx) / 2);
+  if (existing.includes(newVal)) newVal += 5;
+  const tierIdx = plan.dividers.length;
+  plan.dividers.push({ value: newVal, name: DEFAULT_TIER_NAMES[tierIdx] || `档位${tierIdx+1}` });
+  plan.dividers.sort((a,b) => a.value - b.value);
+  saveState();
+  renderDividersUI(); renderPartitionChart(); renderPartitionStats();
+}
+
+function autoSuggestDividers() {
+  const plan = getCurrentPlan(); if (!plan) return;
+  const results = proj()?.calcResults || [];
+  const settles = results.map(r=>r.settle).filter(v=>v!==null).sort((a,b)=>a-b);
+  if (!settles.length) return;
+  // Suggest dividers at ~25%, 50%, 75% quantiles
+  const q = [0.25, 0.5, 0.75].map(p => settles[Math.floor(p*settles.length)]);
+  const rounded = q.map(v => Math.round(v/5)*5);
+  plan.dividers = rounded.map((v,i) => ({
+    value: v, name: DEFAULT_TIER_NAMES[i] || `档位${i+1}`
+  }));
+  saveState();
+  renderDividersUI(); renderPartitionChart(); renderPartitionStats();
+  toast('已根据分位数自动建议分界点', 'ok');
+}
+
+function renderDividersUI() {
+  const plan = getCurrentPlan();
+  const el = document.getElementById('dividers-list');
+  if (!plan) { el.innerHTML = ''; return; }
+  const dividers = plan.dividers || [];
+  if (!dividers.length) {
+    el.innerHTML = `<div style="font-size:11px;color:var(--txt-lo);text-align:center;padding:12px">
+      点击「添加分界点」或「智能建议」来划分档位</div>`;
+    return;
+  }
+  el.innerHTML = dividers.map((d, i) => `
+    <div class="divider-row">
+      <div class="divider-color" style="background:${PLAN_COLORS[i]||PLAN_COLORS[0]}"></div>
+      <span style="font-size:11px;color:var(--txt-lo);width:60px">分界值</span>
+      <input class="inp inp-mono" type="number" value="${d.value}" step="1"
+        onchange="updateDividerVal(${i},this.value)" style="width:80px;padding:4px 8px;">
+      <span class="inp-unit">m²</span>
+      <input class="inp" type="text" value="${esc(d.name)}" placeholder="档位名称"
+        onchange="updateDividerName(${i},this.value)" style="flex:1;padding:4px 8px;">
+      <button class="btn btn-red btn-xs" onclick="removeDivider(${i})">✕</button>
+    </div>`).join('');
+}
+
+function updateDividerVal(i, v) {
+  const plan = getCurrentPlan(); if (!plan) return;
+  plan.dividers[i].value = parseFloat(v);
+  plan.dividers.sort((a,b) => a.value - b.value);
+  saveState(); renderDividersUI(); renderPartitionChart(); renderPartitionStats();
+}
+
+function updateDividerName(i, v) {
+  const plan = getCurrentPlan(); if (!plan) return;
+  plan.dividers[i].name = v;
+  saveState(); renderPartitionStats();
+}
+
+function removeDivider(i) {
+  const plan = getCurrentPlan(); if (!plan) return;
+  plan.dividers.splice(i, 1);
+  saveState(); renderDividersUI(); renderPartitionChart(); renderPartitionStats();
+}
+
+function savePlan() {
+  const plan = getCurrentPlan(); if (!plan) return;
+  saveState();
+  toast(`方案「${plan.name}」已保存`, 'ok');
+  renderOutputPlanOptions();
+}
+
+function getTiers(plan, settles) {
+  // Returns array of { name, min, max, count, indices }
+  const dividers = (plan.dividers||[]).map(d=>d.value).sort((a,b)=>a-b);
+  const names = (plan.dividers||[]).sort((a,b)=>a.value-b.value).map(d=>d.name);
+  const mn = Math.min(...settles, 0);
+  const mx = Math.max(...settles) + 1;
+
+  if (!dividers.length) {
+    return [{ name:'全部', min:mn, max:mx }];
+  }
+
+  const tiers = [];
+  const bounds = [mn, ...dividers, mx];
+  for (let i=0; i<bounds.length-1; i++) {
+    tiers.push({ name: i<names.length ? names[i] : `档位${i+1}`, min: bounds[i], max: bounds[i+1] });
+  }
+  return tiers;
+}
+
+function renderPartitionChart() {
+  const p = proj(); if (!p) return;
+  const results = p.calcResults || [];
+  const settles = results.map(r=>r.settle).filter(v=>v!==null);
+  if (!settles.length) return;
+
+  const plan = getCurrentPlan();
+  const binSize = 5;
+  const mn = Math.floor(Math.min(...settles)/binSize)*binSize;
+  const mx = Math.ceil(Math.max(...settles)/binSize)*binSize;
+  const bins = [];
+  const labels = [];
+  const counts = [];
+  for (let i=mn; i<mx; i+=binSize) {
+    bins.push(i);
+    labels.push(`${i}`);
+    counts.push(settles.filter(v=>v>=i && v<i+binSize).length);
+  }
+
+  // Color bars by tier
+  const tiers = plan ? getTiers(plan, settles) : [];
+  const barColors = bins.map((b, i) => {
+    if (!tiers.length) return 'rgba(37,99,235,0.6)';
+    const tierIdx = tiers.findIndex(t => b >= t.min && b < t.max);
+    return PLAN_COLORS[tierIdx >= 0 ? tierIdx : tiers.length] || 'rgba(100,116,139,0.5)';
+  });
+
+  if (_partChart) _partChart.destroy();
+  const ctx = document.getElementById('partition-chart').getContext('2d');
+  _partChart = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels,
+      datasets:[{
+        label:'户数', data:counts,
+        backgroundColor: barColors, borderColor: barColors.map(c=>c.replace('0.6','0.9').replace('0.7','1')),
+        borderWidth:1, borderRadius:2,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'#0d1829',borderColor:'#1c3354',borderWidth:1,
+          titleColor:'#3b82f6',bodyColor:'#94a3b8',
+          callbacks:{
+            title:i=>`${i[0].label}~${parseInt(i[0].label)+binSize} m²`,
+            label:i=>`户数：${i.raw}（${(i.raw/settles.length*100).toFixed(1)}%）`
+          }
+        }
+      },
+      scales:{
+        x:{ticks:{color:'#475569',font:{family:'JetBrains Mono',size:10}},grid:{color:'rgba(28,51,84,.2)'}},
+        y:{ticks:{color:'#475569',font:{family:'JetBrains Mono',size:10}},grid:{color:'rgba(28,51,84,.2)'}}
+      }
+    }
+  });
+}
+
+function renderPartitionStats() {
+  const p = proj(); if (!p) return;
+  const results = p.calcResults || [];
+  const settles = results.map(r=>r.settle).filter(v=>v!==null);
+  const plan = getCurrentPlan();
+  const el = document.getElementById('partition-stats');
+  if (!plan || !settles.length || !plan.dividers?.length) {
+    el.innerHTML = '<div style="font-size:11px;color:var(--txt-lo)">请先添加分界点</div>';
+    return;
+  }
+  const tiers = getTiers(plan, settles);
+  el.innerHTML = `<table style="width:100%">
+    <thead><tr><th>档位</th><th>面积范围</th><th>户数</th><th>占比</th></tr></thead>
+    <tbody>
+      ${tiers.map((t,i) => {
+        const cnt = settles.filter(v => v>=t.min && v<t.max).length;
+        return `<tr>
+          <td><span class="pill" style="background:${PLAN_COLORS[i]||'#333'};color:#fff;border:none">${esc(t.name)}</span></td>
+          <td class="td-m">${t.min===0?'—':t.min}~${t.max>9999?'∞':t.max} m²</td>
+          <td class="td-hi">${cnt}</td>
+          <td class="td-m">${settles.length>0?pct(cnt/settles.length):'—'}</td>
+        </tr>`;
+      }).join('')}
+      <tr style="background:var(--deep)"><td><b>合计</b></td><td>—</td><td class="td-hi">${settles.length}</td><td class="td-ok">100%</td></tr>
+    </tbody>
+  </table>`;
+}
+
+// ── OUTPUT PAGE ──
+function renderOutputPage() {
+  if (!ensureProject()) return;
+  renderOutputPlanOptions();
+}
+
+function renderOutputPlanOptions() {
+  const p = proj(); if (!p) return;
+  const plans = p.plans || [];
+  const sel = document.getElementById('output-plan-sel');
+  if (!sel) return;
+  sel.innerHTML = plans.length
+    ? plans.map(pl => `<option value="${pl.id}">${esc(pl.name)}</option>`).join('')
+    : '<option value="">（请先保存划分方案）</option>';
+}
+
+function renderOutput() {
+  const p = proj(); if (!p) return;
+  const planId = document.getElementById('output-plan-sel').value;
+  const plan = (p.plans||[]).find(pl => pl.id === planId);
+  const results = p.calcResults || [];
+  if (!plan || !results.length) {
+    document.getElementById('output-content').innerHTML = '<div class="empty"><div class="em">请先完成测算并保存划分方案</div></div>';
+    return;
+  }
+
+  const settles = results.map(r=>r.settle).filter(v=>v!==null);
+  const tiers = getTiers(plan, settles);
+
+  // Room type helper
+  function getRoomType(row) {
+    const rc = getStr(row, 'room_count');
+    if (!rc || rc==='0间') return '零居';
+    if (rc.includes('1')) return '一居';
+    if (rc.includes('2')) return '二居';
+    if (rc.includes('3')) return '三居';
+    return '其他';
+  }
+  const roomTypes = ['零居','一居','二居','三居','其他'];
+
+  // Build data: roomType × tier
+  const matrix = {};
+  roomTypes.forEach(rt => {
+    matrix[rt] = tiers.map(t => {
+      const matched = results.filter(r => {
+        const settle = r.settle;
+        return settle !== null && settle >= t.min && settle < t.max && getRoomType(r._row) === rt;
+      });
+      const totalSettle = matched.reduce((s,r)=>s+(r.settle||0),0);
+      return { count: matched.length, area: totalSettle };
+    });
+  });
+
+  // Table HTML
+  const tierHeaders = tiers.map((t,i) =>
+    `<th colspan="2" style="text-align:center;border-left:1px solid var(--border);background:${PLAN_COLORS[i]||'#333'}22">${esc(t.name)}</th>`).join('');
+  const tierSubHeaders = tiers.map(()=>
+    `<th style="border-left:1px solid var(--border)">户数</th><th>安置建筑面积(m²)</th>`).join('');
+
+  let colTotals = tiers.map(()=>({count:0,area:0}));
+  let grandCount=0, grandArea=0;
+
+  const rowsHtml = roomTypes.map(rt => {
+    const cells = matrix[rt];
+    const rowCount = cells.reduce((s,c)=>s+c.count,0);
+    const rowArea = cells.reduce((s,c)=>s+c.area,0);
+    grandCount += rowCount; grandArea += rowArea;
+    cells.forEach((c,i)=>{ colTotals[i].count+=c.count; colTotals[i].area+=c.area; });
+    if (!rowCount) return '';
+    return `<tr>
+      <td style="color:var(--txt-hi);font-weight:500">${rt}</td>
+      ${cells.map(c=>`
+        <td class="td-m" style="border-left:1px solid rgba(28,51,84,.3);color:${c.count>0?'var(--accent-hi)':'var(--txt-dim)'}">${c.count||'—'}</td>
+        <td class="td-m">${c.area>0?c.area.toFixed(1):'—'}</td>
+      `).join('')}
+      <td class="td-hi" style="border-left:1px solid rgba(28,51,84,.3)">${rowCount}</td>
+      <td class="td-hi">${rowArea.toFixed(1)}</td>
+    </tr>`;
+  }).join('');
+
+  const totalsHtml = `<tr style="background:var(--panel)">
+    <td style="color:var(--cyan-hi);font-weight:600">合计</td>
+    ${colTotals.map(c=>`
+      <td class="td-m" style="border-left:1px solid rgba(28,51,84,.3);color:var(--txt-hi)">${c.count||'—'}</td>
+      <td class="td-m">${c.area>0?c.area.toFixed(1):'—'}</td>
+    `).join('')}
+    <td class="td-hi" style="border-left:1px solid rgba(28,51,84,.3)">${grandCount}</td>
+    <td class="td-hi">${grandArea.toFixed(1)}</td>
+  </tr>`;
+
+  document.getElementById('output-content').innerHTML = `
+    <div class="card">
+      <div class="card-hdr">统计汇总 — ${esc(plan.name)}</div>
+      <div class="tbl-wrap" style="max-height:none;">
+        <table>
+          <thead>
+            <tr><th rowspan="2">户型</th>${tierHeaders}<th colspan="2" style="text-align:center;border-left:1px solid var(--border)">合计</th></tr>
+            <tr>${tierSubHeaders}<th style="border-left:1px solid var(--border)">户数</th><th>安置建筑面积</th></tr>
+          </thead>
+          <tbody>${rowsHtml}${totalsHtml}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+// ── SETTINGS PAGE ──
+function renderSettingsPage() {
+  document.getElementById('set-sys-name').value = S.sysName || '';
+  if (S.logoDataUrl) {
+    document.getElementById('set-logo-img').src = S.logoDataUrl;
+    document.getElementById('set-logo-img').style.display = 'block';
+    document.getElementById('set-logo-icon').style.display = 'none';
+  }
+}
+
+function saveSettings() {
+  const name = document.getElementById('set-sys-name').value.trim();
+  if (name) S.sysName = name;
+  saveState(); updateSidebar(); renderDashboard();
+  toast('设置已保存', 'ok');
+}
+
+function uploadLogo(event) {
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    S.logoDataUrl = e.target.result;
+    saveState(); updateSidebar(); renderDashboard();
+    renderSettingsPage();
+    toast('Logo已更新', 'ok');
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+
+function uploadLogoFromSettings(event) {
+  uploadLogo(event);
+}
+
+function removeLogo() {
+  S.logoDataUrl = null;
+  saveState(); updateSidebar(); renderDashboard();
+  document.getElementById('set-logo-img').style.display = 'none';
+  document.getElementById('set-logo-icon').style.display = '';
+  toast('Logo已移除', 'ok');
+}
+
+/* ══════════════════════════════════════════════════════════
+   MODULE: EXPORT
+   ══════════════════════════════════════════════════════════ */
+function exportResults() {
+  const p = proj(); if (!p) return;
+  const results = p.calcResults || [];
+  if (!results.length) { toast('暂无数据', 'err'); return; }
+  const rows = results.map(r => ({
+    '编号': getStr(r._row,'seq_no'),
+    '楼号': getStr(r._row,'bld_no'),
+    '单元号': getStr(r._row,'unit_no'),
+    '门牌号': getStr(r._row,'door_no'),
+    '建筑类型': getStr(r._row,'arch_type'),
+    '合居情况': getStr(r._row,'suit_type'),
+    '居室间数': getStr(r._row,'room_count'),
+    '匹配规则': r.ruleName||'未匹配',
+    '原使用面积': r.useArea,
+    '原建筑面积': r.archArea,
+    '安置建筑面积': r.settle,
+    '增量建筑面积': r.increment,
+    '状态': (()=>{
+      // 状态互斥：有补足不输出超限
+      const sts = r.statuses||[r.status];
+      if (sts.includes('patch'))   return '补足';
+      if (sts.includes('over'))    return '超限';
+      if (sts.includes('noncomp')) return '需调整';
+      if (sts.includes('err'))     return '错误';
+      return '通过';
+    })(),
+    '计算逻辑': (r.steps||[]).join(' | '),
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '测算明细');
+  XLSX.writeFile(wb, `安置测算明细_${datestamp()}.xlsx`);
+  toast('导出成功', 'ok');
+}
+
+function exportChartExcel() {
+  const p = proj(); if (!p) return;
+  const results = p.calcResults || [];
+  if (!results.length) { toast('请先测算', 'err'); return; }
+  const binSize = parseInt(document.getElementById('chart-bin').value)||5;
+  const settles = results.map(r=>r.settle).filter(v=>v!==null);
+  const mn = Math.floor(Math.min(...settles)/binSize)*binSize;
+  const mx = Math.ceil(Math.max(...settles)/binSize)*binSize;
+  const rows = [];
+  for (let i=mn; i<mx; i+=binSize) {
+    const cnt = settles.filter(v=>v>=i && v<i+binSize).length;
+    rows.push({ '面积区间': `${i}~${i+binSize} m²`, '户数': cnt, '占比': pct(cnt/settles.length) });
+  }
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '面积分布');
+  XLSX.writeFile(wb, `面积分布_${datestamp()}.xlsx`);
+  toast('导出成功', 'ok');
+}
+
+function exportChartPDF() {
+  const p = proj(); if (!p) return;
+  const results = p.calcResults || [];
+  if (!results.length) { toast('请先测算', 'err'); return; }
+  const binSize = parseInt(document.getElementById('chart-bin').value)||5;
+  const settles = results.map(r=>r.settle).filter(v=>v!==null);
+  const mn = Math.floor(Math.min(...settles)/binSize)*binSize;
+  const mx = Math.ceil(Math.max(...settles)/binSize)*binSize;
+  const avg = (settles.reduce((a,b)=>a+b,0)/settles.length).toFixed(1);
+  const sorted = [...settles].sort((a,b)=>a-b);
+  const med = sorted[Math.floor(sorted.length/2)].toFixed(1);
+  let rows = [];
+  for (let i=mn; i<mx; i+=binSize) {
+    const cnt = settles.filter(v=>v>=i&&v<i+binSize).length;
+    rows.push({label:`${i}~${i+binSize}`, cnt, pct:(cnt/settles.length*100).toFixed(1)});
+  }
+  const barMax = Math.max(...rows.map(r=>r.cnt));
+  const barsHtml = rows.map(r=>`
+    <tr>
+      <td style="padding:3px 8px;font-size:12px;white-space:nowrap">${r.label} m²</td>
+      <td style="padding:3px 8px;width:300px">
+        <div style="background:#2563eb;height:18px;width:${Math.round(r.cnt/barMax*280)}px;border-radius:2px;display:inline-block"></div>
+      </td>
+      <td style="padding:3px 8px;font-size:12px">${r.cnt} 户</td>
+      <td style="padding:3px 8px;font-size:12px;color:#64748b">${r.pct}%</td>
+    </tr>`).join('');
+  const projName = proj()?.name || '';
+  const w = window.open('','_blank','width=800,height:900');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>面积分布图表</title>
+    <style>body{font-family:Arial,sans-serif;padding:32px;color:#1e293b;}
+    h2{color:#1e3a5f;border-bottom:2px solid #2563eb;padding-bottom:8px;}
+    .stat{display:inline-block;margin:0 20px 16px 0;}
+    .stat-val{font-size:24px;font-weight:700;color:#2563eb;}
+    .stat-lbl{font-size:12px;color:#64748b;}
+    table{border-collapse:collapse;width:100%;}
+    @media print{button{display:none}}</style></head><body>
+    <h2>安置面积分布图表</h2>
+    <p style="color:#64748b;font-size:13px">项目：${projName} &nbsp;·&nbsp; 区间步长：${binSize} m² &nbsp;·&nbsp; 共 ${settles.length} 户</p>
+    <div style="margin:16px 0">
+      <div class="stat"><div class="stat-val">${settles.length}</div><div class="stat-lbl">总户数</div></div>
+      <div class="stat"><div class="stat-val">${Math.min(...settles).toFixed(1)}</div><div class="stat-lbl">最小面积 m²</div></div>
+      <div class="stat"><div class="stat-val">${Math.max(...settles).toFixed(1)}</div><div class="stat-lbl">最大面积 m²</div></div>
+      <div class="stat"><div class="stat-val">${avg}</div><div class="stat-lbl">平均面积 m²</div></div>
+      <div class="stat"><div class="stat-val">${med}</div><div class="stat-lbl">中位面积 m²</div></div>
+    </div>
+    <table>${barsHtml}</table>
+    <div style="margin-top:24px;text-align:right">
+      <button onclick="window.print()" style="padding:8px 20px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px">打印 / 另存为PDF</button>
+    </div></body></html>`);
+  w.document.close();
+}
+
+function exportPartitionExcel() {
+  const p = proj(); if (!p) return;
+  const plan = getCurrentPlan(); if (!plan) return;
+  const results = p.calcResults || [];
+  const settles = results.map(r=>r.settle).filter(v=>v!==null);
+  const tiers = getTiers(plan, settles);
+  function getRoomType(row) {
+    const rc = getStr(row,'room_count');
+    if (!rc||rc==='0间') return '零居';
+    if (rc.includes('1')) return '一居';
+    if (rc.includes('2')) return '二居';
+    if (rc.includes('3')) return '三居';
+    return '其他';
+  }
+  const rows = [];
+  tiers.forEach(t => {
+    const matched = results.filter(r=>r.settle!==null&&r.settle>=t.min&&r.settle<t.max);
+    const byRoom = {};
+    matched.forEach(r => { const rt=getRoomType(r._row); byRoom[rt]=(byRoom[rt]||0)+1; });
+    rows.push({ '档位名称':t.name, '面积下限':t.min, '面积上限':t.max>9999?'不限':t.max,
+      '总户数':matched.length, '零居':byRoom['零居']||0, '一居':byRoom['一居']||0,
+      '二居':byRoom['二居']||0, '三居':byRoom['三居']||0 });
+  });
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, plan.name);
+  XLSX.writeFile(wb, `划分方案_${esc(plan.name)}_${datestamp()}.xlsx`);
+  toast('导出成功', 'ok');
+}
+
+function exportPartitionPDF() {
+  const p = proj(); if (!p) return;
+  const plan = getCurrentPlan(); if (!plan) return;
+  const results = p.calcResults || [];
+  const settles = results.map(r=>r.settle).filter(v=>v!==null);
+  const tiers = getTiers(plan, settles);
+  function getRoomType(row) {
+    const rc = getStr(row,'room_count');
+    if (!rc||rc==='0间') return '零居';
+    if (rc.includes('1')) return '一居';
+    if (rc.includes('2')) return '二居';
+    if (rc.includes('3')) return '三居';
+    return '其他';
+  }
+  const roomTypes = ['零居','一居','二居','三居','其他'];
+  const matrix = {};
+  roomTypes.forEach(rt => {
+    matrix[rt] = tiers.map(t => {
+      const matched = results.filter(r=>r.settle!==null&&r.settle>=t.min&&r.settle<t.max&&getRoomType(r._row)===rt);
+      return { count:matched.length, area:matched.reduce((s,r)=>s+(r.settle||0),0) };
+    });
+  });
+  const tierTh = tiers.map((t,i)=>`<th colspan="2" style="background:${['#dbeafe','#d1fae5','#fef3c7','#ede9fe','#fee2e2'][i%5]};padding:6px 10px;border:1px solid #cbd5e1">${t.name}<br><span style="font-size:10px;font-weight:400">${t.min===0?'':t.min}~${t.max>9999?'∞':t.max} m²</span></th>`).join('');
+  const tierSubTh = tiers.map(()=>'<th style="padding:5px 8px;border:1px solid #cbd5e1;font-size:11px">户数</th><th style="padding:5px 8px;border:1px solid #cbd5e1;font-size:11px">面积m²</th>').join('');
+  let colTotals = tiers.map(()=>({count:0,area:0}));
+  let grandCount=0, grandArea=0;
+  const bodyRows = roomTypes.map(rt=>{
+    const cells = matrix[rt];
+    const rc = cells.reduce((s,c)=>s+c.count,0);
+    const ra = cells.reduce((s,c)=>s+c.area,0);
+    if (!rc) return '';
+    grandCount+=rc; grandArea+=ra;
+    cells.forEach((c,i)=>{colTotals[i].count+=c.count;colTotals[i].area+=c.area;});
+    return `<tr><td style="padding:5px 8px;border:1px solid #e2e8f0;font-weight:500">${rt}</td>${cells.map(c=>`<td style="padding:5px 8px;border:1px solid #e2e8f0;text-align:center;color:${c.count>0?'#2563eb':'#94a3b8'}">${c.count||'—'}</td><td style="padding:5px 8px;border:1px solid #e2e8f0;text-align:center">${c.area>0?c.area.toFixed(1):'—'}</td>`).join('')}<td style="padding:5px 8px;border:1px solid #e2e8f0;font-weight:700;text-align:center">${rc}</td><td style="padding:5px 8px;border:1px solid #e2e8f0;font-weight:700;text-align:center">${ra.toFixed(1)}</td></tr>`;
+  }).join('');
+  const totRow = `<tr style="background:#f1f5f9"><td style="padding:5px 8px;border:1px solid #cbd5e1;font-weight:700;color:#0891b2">合计</td>${colTotals.map(c=>`<td style="padding:5px 8px;border:1px solid #cbd5e1;font-weight:700;text-align:center">${c.count||'—'}</td><td style="padding:5px 8px;border:1px solid #cbd5e1;font-weight:700;text-align:center">${c.area>0?c.area.toFixed(1):'—'}</td>`).join('')}<td style="padding:5px 8px;border:1px solid #cbd5e1;font-weight:700;text-align:center">${grandCount}</td><td style="padding:5px 8px;border:1px solid #cbd5e1;font-weight:700;text-align:center">${grandArea.toFixed(1)}</td></tr>`;
+  const w = window.open('','_blank','width=900,height=700');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>划分方案统计表</title>
+    <style>body{font-family:Arial,sans-serif;padding:32px;color:#1e293b;}
+    h2{color:#1e3a5f;border-bottom:2px solid #2563eb;padding-bottom:8px;}
+    table{border-collapse:collapse;width:100%;font-size:13px;}
+    @media print{button{display:none}}</style></head><body>
+    <h2>户型划分统计表 — ${esc(plan.name)}</h2>
+    <p style="color:#64748b;font-size:13px">项目：${p.name} &nbsp;·&nbsp; 共 ${settles.length} 户</p>
+    <table>
+      <thead>
+        <tr><th rowspan="2" style="padding:6px 10px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">户型</th>${tierTh}<th colspan="2" style="padding:6px 10px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">合计</th></tr>
+        <tr>${tierSubTh}<th style="padding:5px 8px;border:1px solid #cbd5e1;font-size:11px">户数</th><th style="padding:5px 8px;border:1px solid #cbd5e1;font-size:11px">面积m²</th></tr>
+      </thead>
+      <tbody>${bodyRows}${totRow}</tbody>
+    </table>
+    <div style="margin-top:24px;text-align:right">
+      <button onclick="window.print()" style="padding:8px 20px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px">打印 / 另存为PDF</button>
+    </div></body></html>`);
+  w.document.close();
+}
+
+function exportOutputExcel() {
+  const p = proj(); if (!p) return;
+  const planId = document.getElementById('output-plan-sel')?.value;
+  const plan = (p.plans||[]).find(pl=>pl.id===planId) || getCurrentPlan();
+  const results = p.calcResults || [];
+  if (!plan || !results.length) { toast('请先完成测算并保存划分方案','err'); return; }
+
+  const wb = XLSX.utils.book_new();
+
+  // ── Sheet1: 统计表 ──
+  const settles = results.map(r=>r.settle).filter(v=>v!==null);
+  const tiers = getTiers(plan, settles);
+  function getRoomType(row) {
+    const rc = getStr(row,'room_count');
+    if (!rc||rc==='0间') return '零居';
+    if (rc.includes('1')) return '一居';
+    if (rc.includes('2')) return '二居';
+    if (rc.includes('3')) return '三居';
+    return '其他';
+  }
+  const roomTypes = ['零居','一居','二居','三居','其他'];
+  const s1rows = [];
+  // header
+  const hdr = ['户型'];
+  tiers.forEach(t=>{ hdr.push(t.name+'·户数'); hdr.push(t.name+'·安置建筑面积(m²)'); });
+  hdr.push('合计·户数'); hdr.push('合计·安置建筑面积(m²)');
+  s1rows.push(hdr);
+  roomTypes.forEach(rt=>{
+    const row = [rt];
+    let rc=0, ra=0;
+    tiers.forEach(t=>{
+      const m=results.filter(r=>r.settle!=null&&r.settle>=t.min&&r.settle<t.max&&getRoomType(r._row)===rt);
+      const cnt=m.length, area=round2(m.reduce((s,r)=>s+(r.settle||0),0));
+      row.push(cnt||0); row.push(area||0);
+      rc+=cnt; ra+=area;
+    });
+    row.push(rc); row.push(round2(ra));
+    if(rc>0) s1rows.push(row);
+  });
+  // total row
+  const totRow=['合计'];
+  tiers.forEach(t=>{
+    const m=results.filter(r=>r.settle!=null&&r.settle>=t.min&&r.settle<t.max);
+    totRow.push(m.length); totRow.push(round2(m.reduce((s,r)=>s+(r.settle||0),0)));
+  });
+  totRow.push(settles.length); totRow.push(round2(settles.reduce((a,b)=>a+b,0)));
+  s1rows.push(totRow);
+  const ws1 = XLSX.utils.aoa_to_sheet(s1rows);
+  XLSX.utils.book_append_sheet(wb, ws1, '统计表');
+
+  // ── Sheet2: 测算汇总 ──
+  const grpA=results.filter(r=>r.formulaType==='A');
+  const grpB=results.filter(r=>r.formulaType==='B');
+  const grpC=results.filter(r=>r.formulaType==='C');
+  function ss(grp){return round2(grp.reduce((s,r)=>s+(r.settle||0),0));}
+  function si(grp){return round2(grp.reduce((s,r)=>s+(r.increment||0),0));}
+  function sl(grp){return round2(grp.reduce((s,r)=>s+(r.checkBase||0)*0.3,0));}
+  function cP(grp){return grp.filter(r=>(r.statuses||[r.status]).includes('patch')).length;}
+  function cO(grp){return grp.filter(r=>{const s=r.statuses||[r.status];return s.includes('over')&&!s.includes('patch');}).length;}
+  function cN(grp){return grp.filter(r=>(r.statuses||[r.status]).includes('noncomp')).length;}
+  const s2rows = [
+    ['分类','总户数','安置总建筑面积(m²)','总增量建筑面积(m²)','增量上限(m²)','总增量余量(m²)','补足户数','超限户数','需调整户数'],
+  ];
+  const addGrp = (label, grp, showNoncomp=false) => {
+    const lim=sl(grp), inc=si(grp);
+    s2rows.push([label, grp.length, ss(grp), inc, lim, round2(lim-inc), cP(grp), cO(grp), showNoncomp?cN(grp):'—']);
+  };
+  if(grpA.length) addGrp('规则一·非成套', grpA, false);
+  if(grpB.length) addGrp('规则二·成套50/平房', grpB, true);
+  if(grpC.length) addGrp('规则三·成套80年代', grpC, false);
+  const allInc=round2(si(grpA)+si(grpB)+si(grpC));
+  const allSettle=round2(ss(grpA)+ss(grpB)+ss(grpC));
+  s2rows.push(['综合汇总', results.length, allSettle, allInc, '—', '—',
+    cP(grpA)+cP(grpB), cO(grpA)+cO(grpB)+cO(grpC), cN(grpB)]);
+  const ws2 = XLSX.utils.aoa_to_sheet(s2rows);
+  XLSX.utils.book_append_sheet(wb, ws2, '测算汇总');
+
+  // ── Sheet3: 计算规则 ──
+  const rules = p.rules || [];
+  const s3rows = [['规则名称','合居情况','建筑类型','公式','公式说明','参数名','参数值','单位']];
+  rules.forEach(rule => {
+    const fd = FORMULA_DEFS[rule.formulaType] || {};
+    const params = rule.params || {};
+    const archTypes = (rule.archTypes||[]).join('、') || '全部';
+    const suitFilter = rule.suitTypeFilter || fd.matchSuitType || '不限';
+    const paramDefs = fd.params || [];
+    if (!paramDefs.length) {
+      s3rows.push([rule.name, suitFilter, archTypes, fd.name||rule.formulaType, fd.formula||'', '—', '—', '—']);
+    } else {
+      paramDefs.forEach((pd, i) => {
+        const val = params[pd.key] !== undefined ? params[pd.key] : pd.default;
+        if (pd.type === 'toggle') return; // skip toggle
+        s3rows.push([
+          i===0 ? rule.name : '',
+          i===0 ? suitFilter : '',
+          i===0 ? archTypes : '',
+          i===0 ? (fd.name||rule.formulaType) : '',
+          i===0 ? (fd.formula||'') : '',
+          pd.label, val, pd.unit,
+        ]);
+      });
+    }
+  });
+  const ws3 = XLSX.utils.aoa_to_sheet(s3rows);
+  XLSX.utils.book_append_sheet(wb, ws3, '计算规则');
+
+  XLSX.writeFile(wb, `输出统计_${esc(p.name)}_${datestamp()}.xlsx`);
+  toast('导出成功（含统计表、测算汇总、计算规则）', 'ok');
+}
+function exportOutputPDF() {
+  const p = proj(); if (!p) return;
+  const planId = document.getElementById('output-plan-sel')?.value;
+  const plan = (p.plans||[]).find(pl=>pl.id===planId) || getCurrentPlan();
+  const results = p.calcResults || [];
+  if (!plan || !results.length) { toast('请先完成测算并保存划分方案','err'); return; }
+
+  const settles = results.map(r=>r.settle).filter(v=>v!==null);
+  const tiers = getTiers(plan, settles);
+  function getRoomType(row){const rc=getStr(row,'room_count');if(!rc||rc==='0间')return'零居';if(rc.includes('1'))return'一居';if(rc.includes('2'))return'二居';if(rc.includes('3'))return'三居';return'其他';}
+  const roomTypes=['零居','一居','二居','三居','其他'];
+
+  // 统计表 HTML
+  const tierTh=tiers.map((t,i)=>`<th colspan="2" style="background:${['#dbeafe','#d1fae5','#fef3c7','#ede9fe','#fee2e2'][i%5]};padding:5px 8px;border:1px solid #cbd5e1">${t.name}<br><small>${t.min===0?'':t.min}~${t.max>9999?'∞':t.max}m²</small></th>`).join('');
+  const tierSubTh=tiers.map(()=>'<th style="padding:4px 6px;border:1px solid #cbd5e1;font-size:11px">户数</th><th style="padding:4px 6px;border:1px solid #cbd5e1;font-size:11px">建筑面积m²</th>').join('');
+  let colTotals=tiers.map(()=>({count:0,area:0}));let gC=0,gA=0;
+  const bodyRows=roomTypes.map(rt=>{
+    const cells=tiers.map(t=>{const m=results.filter(r=>r.settle!=null&&r.settle>=t.min&&r.settle<t.max&&getRoomType(r._row)===rt);return{count:m.length,area:round2(m.reduce((s,r)=>s+(r.settle||0),0))};});
+    const rc=cells.reduce((s,c)=>s+c.count,0),ra=cells.reduce((s,c)=>s+c.area,0);
+    if(!rc)return'';gC+=rc;gA+=ra;cells.forEach((c,i)=>{colTotals[i].count+=c.count;colTotals[i].area+=c.area;});
+    return`<tr><td style="padding:4px 8px;border:1px solid #e2e8f0;font-weight:500">${rt}</td>${cells.map(c=>`<td style="padding:4px 6px;border:1px solid #e2e8f0;text-align:center">${c.count||'—'}</td><td style="padding:4px 6px;border:1px solid #e2e8f0;text-align:center">${c.area||'—'}</td>`).join('')}<td style="padding:4px 6px;border:1px solid #e2e8f0;font-weight:700;text-align:center">${rc}</td><td style="padding:4px 6px;border:1px solid #e2e8f0;font-weight:700;text-align:center">${ra}</td></tr>`;
+  }).join('');
+  const totRow=`<tr style="background:#f1f5f9"><td style="padding:4px 8px;border:1px solid #cbd5e1;font-weight:700;color:#0891b2">合计</td>${colTotals.map(c=>`<td style="padding:4px 6px;border:1px solid #cbd5e1;font-weight:700;text-align:center">${c.count||'—'}</td><td style="padding:4px 6px;border:1px solid #cbd5e1;font-weight:700;text-align:center">${c.area||'—'}</td>`).join('')}<td style="padding:4px 6px;border:1px solid #cbd5e1;font-weight:700;text-align:center">${gC}</td><td style="padding:4px 6px;border:1px solid #cbd5e1;font-weight:700;text-align:center">${round2(gA)}</td></tr>`;
+
+  // 测算汇总 HTML
+  const grpA=results.filter(r=>r.formulaType==='A'),grpB=results.filter(r=>r.formulaType==='B'),grpC=results.filter(r=>r.formulaType==='C');
+  function ss(g){return round2(g.reduce((s,r)=>s+(r.settle||0),0));}
+  function si(g){return round2(g.reduce((s,r)=>s+(r.increment||0),0));}
+  function sl(g){return round2(g.reduce((s,r)=>s+(r.checkBase||0)*0.3,0));}
+  function cP(g){return g.filter(r=>(r.statuses||[r.status]).includes('patch')).length;}
+  function cO(g){return g.filter(r=>{const s=r.statuses||[r.status];return s.includes('over')&&!s.includes('patch');}).length;}
+  function cN(g){return g.filter(r=>(r.statuses||[r.status]).includes('noncomp')).length;}
+  const summaryGrps=[[grpA,'规则一·非成套',false],[grpB,'规则二·成套50/平房',true],[grpC,'规则三·成套80年代',false]].filter(([g])=>g.length>0);
+  const summaryRows=summaryGrps.map(([g,label,showN])=>{
+    const lim=sl(g),inc=si(g),diff=round2(lim-inc);
+    return`<tr><td style="padding:4px 8px;border:1px solid #e2e8f0;font-weight:500">${label}</td><td style="padding:4px 6px;border:1px solid #e2e8f0;text-align:center">${g.length}</td><td style="padding:4px 6px;border:1px solid #e2e8f0;text-align:right">${ss(g)}</td><td style="padding:4px 6px;border:1px solid #e2e8f0;text-align:right">${inc}</td><td style="padding:4px 6px;border:1px solid #e2e8f0;text-align:right">${lim}</td><td style="padding:4px 6px;border:1px solid #e2e8f0;text-align:right;color:${diff>=0?'#059669':'#dc2626'};font-weight:600">${diff>=0?'未达+'+diff:'超出'+diff}</td><td style="padding:4px 6px;border:1px solid #e2e8f0;text-align:center">${cP(g)}</td><td style="padding:4px 6px;border:1px solid #e2e8f0;text-align:center">${cO(g)}</td><td style="padding:4px 6px;border:1px solid #e2e8f0;text-align:center">${showN?cN(g):'—'}</td></tr>`;
+  }).join('');
+  const summaryTotal=`<tr style="background:#f1f5f9"><td style="padding:4px 8px;border:1px solid #cbd5e1;font-weight:700;color:#0891b2">综合汇总</td><td style="padding:4px 6px;border:1px solid #cbd5e1;font-weight:700;text-align:center">${results.length}</td><td style="padding:4px 6px;border:1px solid #cbd5e1;font-weight:700;text-align:right">${round2(ss(grpA)+ss(grpB)+ss(grpC))}</td><td style="padding:4px 6px;border:1px solid #cbd5e1;font-weight:700;text-align:right">${round2(si(grpA)+si(grpB)+si(grpC))}</td><td colspan="2" style="padding:4px 6px;border:1px solid #cbd5e1;text-align:center;color:#94a3b8">—</td><td style="padding:4px 6px;border:1px solid #cbd5e1;font-weight:700;text-align:center">${cP(grpA)+cP(grpB)}</td><td style="padding:4px 6px;border:1px solid #cbd5e1;font-weight:700;text-align:center">${cO(grpA)+cO(grpB)+cO(grpC)}</td><td style="padding:4px 6px;border:1px solid #cbd5e1;font-weight:700;text-align:center">${cN(grpB)}</td></tr>`;
+
+  // 计算规则 HTML
+  const rules=p.rules||[];
+  const rulesRows=rules.map(rule=>{
+    const fd=FORMULA_DEFS[rule.formulaType]||{};
+    const params=rule.params||{};
+    const paramStr=(fd.params||[]).filter(pd=>pd.type!=='toggle').map(pd=>`${pd.label}: ${params[pd.key]!==undefined?params[pd.key]:pd.default}${pd.unit}`).join('　');
+    return`<tr><td style="padding:4px 8px;border:1px solid #e2e8f0;font-weight:500">${rule.name}</td><td style="padding:4px 6px;border:1px solid #e2e8f0">${rule.suitTypeFilter||fd.matchSuitType||'不限'}</td><td style="padding:4px 6px;border:1px solid #e2e8f0">${(rule.archTypes||[]).join('、')||'全部'}</td><td style="padding:4px 6px;border:1px solid #e2e8f0;font-size:12px;color:#1e3a5f">${fd.formula||''}</td><td style="padding:4px 6px;border:1px solid #e2e8f0;font-size:11px;color:#475569">${paramStr}</td></tr>`;
+  }).join('');
+
+  const w=window.open('','_blank','width=1000,height=800');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>输出统计</title>
+    <style>body{font-family:Arial,sans-serif;padding:28px;color:#1e293b;font-size:13px;}
+    h2{color:#1e3a5f;border-bottom:2px solid #2563eb;padding-bottom:6px;margin:20px 0 12px;}
+    h3{color:#2563eb;margin:16px 0 8px;font-size:14px;}
+    table{border-collapse:collapse;width:100%;margin-bottom:8px;}
+    @media print{button{display:none}.no-break{page-break-inside:avoid}}</style></head><body>
+    <h2>输出统计报告 — ${esc(plan.name)}</h2>
+    <p style="color:#64748b;font-size:12px;margin-bottom:16px">项目：${esc(p.name)} &nbsp;·&nbsp; 共 ${results.length} 户 &nbsp;·&nbsp; 导出时间：${new Date().toLocaleString('zh-CN')}</p>
+
+    <div class="no-break">
+    <h3>一、统计表</h3>
+    <table><thead>
+      <tr><th rowspan="2" style="padding:5px 8px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">户型</th>${tierTh}<th colspan="2" style="padding:5px 8px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">合计</th></tr>
+      <tr>${tierSubTh}<th style="padding:4px 6px;border:1px solid #cbd5e1;font-size:11px">户数</th><th style="padding:4px 6px;border:1px solid #cbd5e1;font-size:11px">建筑面积m²</th></tr>
+    </thead><tbody>${bodyRows}${totRow}</tbody></table>
+    </div>
+
+    <div class="no-break">
+    <h3>二、测算汇总</h3>
+    <table><thead><tr>
+      <th style="padding:5px 8px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">规则</th>
+      <th style="padding:4px 6px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">户数</th>
+      <th style="padding:4px 6px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">安置总建筑面积m²</th>
+      <th style="padding:4px 6px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">总增量建筑面积m²</th>
+      <th style="padding:4px 6px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">增量上限m²</th>
+      <th style="padding:4px 6px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">总增量余量</th>
+      <th style="padding:4px 6px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">补足</th>
+      <th style="padding:4px 6px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">超限</th>
+      <th style="padding:4px 6px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">需调整</th>
+    </tr></thead><tbody>${summaryRows}${summaryTotal}</tbody></table>
+    </div>
+
+    <div class="no-break">
+    <h3>三、计算规则</h3>
+    <table><thead><tr>
+      <th style="padding:5px 8px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">规则名称</th>
+      <th style="padding:4px 6px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">合居情况</th>
+      <th style="padding:4px 6px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">建筑类型</th>
+      <th style="padding:4px 6px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">计算公式</th>
+      <th style="padding:4px 6px;border:1px solid #cbd5e1;background:#1e3a5f;color:#fff">参数配置</th>
+    </tr></thead><tbody>${rulesRows}</tbody></table>
+    </div>
+
+    <div style="margin-top:24px;text-align:right">
+      <button onclick="window.print()" style="padding:8px 20px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px">打印 / 另存为PDF</button>
+    </div></body></html>`);
+  w.document.close();
+}
+
+function exportAllData() {
+  const json = JSON.stringify(S, null, 2);
+  const blob = new Blob([json], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `测算系统配置_${datestamp()}.json`;
+  a.click();
+  toast('配置已导出', 'ok');
+}
+
+function importAllData(event) {
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const d = JSON.parse(e.target.result);
+      S = d;
+      saveState(); location.reload();
+    } catch(err) { toast('配置文件解析失败', 'err'); }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+/* ══════════════════════════════════════════════════════════
+   MODULE: NAVIGATION & UI
+   ══════════════════════════════════════════════════════════ */
+const PAGE_TITLES = {
+  projects:'项目管理', dashboard:'数据总览', rules:'规则管理',
+  fields:'字段配置', import:'数据导入', results:'测算结果',
+  chart:'分布图表', partition:'划分工作台', output:'输出统计', settings:'系统设置',
+};
+
+function showPage(name) {
+  // Check project requirement
+  const needsProject = ['dashboard','rules','fields','import','results','chart','partition','output'];
+  if (needsProject.includes(name) && !proj()) {
+    if (name !== 'projects') { toast('请先选择或创建项目', 'warn'); name = 'projects'; }
+  }
+
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(n => n.classList.remove('active'));
+
+  const pageEl = document.getElementById('page-' + name);
+  if (pageEl) pageEl.classList.add('active');
+  document.querySelectorAll(`.sb-item[data-page="${name}"]`).forEach(n => n.classList.add('active'));
+
+  const title = PAGE_TITLES[name] || name;
+  document.getElementById('tb-path-page').textContent = title;
+  document.getElementById('tb-title').textContent = title;
+  document.getElementById('tb-actions').innerHTML = '';
+
+  // Page-specific render
+  const renders = {
+    projects:  renderProjectsPage,
+    dashboard: renderDashboard,
+    rules:     renderRulesPage,
+    fields:    renderFieldsPage,
+    import:    () => {},
+    results:   renderResultsPage,
+    chart:     renderChartPage,
+    partition: renderPartitionPage,
+    output:    () => { renderOutputPage(); },
+    settings:  renderSettingsPage,
+  };
+  if (renders[name]) renders[name]();
+}
+
+function updateSidebar() {
+  document.getElementById('sb-sys-name').textContent = S.sysName || '安置面积测算系统';
+  // Logo
+  if (S.logoDataUrl) {
+    document.getElementById('sb-logo-img').src = S.logoDataUrl;
+    document.getElementById('sb-logo-img').style.display = 'block';
+    document.getElementById('sb-logo-icon').style.display = 'none';
+  } else {
+    document.getElementById('sb-logo-img').style.display = 'none';
+    document.getElementById('sb-logo-icon').style.display = '';
+  }
+  // Project name
+  const p = proj();
+  document.getElementById('sb-proj-name').textContent = p ? p.name : '—';
+  document.getElementById('sb-proj-sub').textContent = p ? S.sysName : '请选择项目';
+  document.getElementById('tb-path-proj').textContent = p ? p.name : '—';
+  // Badges
+  if (p) {
+    document.getElementById('badge-rules').textContent = (p.rules||[]).length;
+    document.getElementById('badge-results').textContent = (p.calcResults||[]).length;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════
+   MODULE: MODAL
+   ══════════════════════════════════════════════════════════ */
+function openModal(title, bodyHtml, buttons) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = bodyHtml;
+  document.getElementById('modal-footer').innerHTML = buttons.map(b =>
+    `<button class="btn ${b.cls}" onclick="${b.action}">${b.label}</button>`
+  ).join('');
+  document.getElementById('modal-overlay').classList.add('show');
+  // Init _rmArchTypes from current checkboxes
+  _rmArchTypes = [];
+  setTimeout(() => {
+    const firstInput = document.getElementById('modal-body').querySelector('input[type=text],input[type=number]');
+    if (firstInput) firstInput.focus();
+  }, 50);
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('show');
+}
+
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+/* ══════════════════════════════════════════════════════════
+   MODULE: TOAST
+   ══════════════════════════════════════════════════════════ */
+let _toastTimer = null;
+function toast(msg, type='') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show' + (type ? ' ' + type : '');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { el.className = ''; }, 3500);
+}
+
+/* ══════════════════════════════════════════════════════════
+   MODULE: UTILITIES
+   ══════════════════════════════════════════════════════════ */
+function fmt(n) { return typeof n === 'number' ? n.toFixed(2) : '—'; }
+function round2(n) { return Math.round(n * 100) / 100; }
+function pct(r) { return (r * 100).toFixed(1) + '%'; }
+function datestamp() { return new Date().toLocaleDateString('zh-CN').replace(/\//g,'-'); }
+function esc(s) {
+  if (s === null || s === undefined) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ══════════════════════════════════════════════════════════
+   INIT
+   ══════════════════════════════════════════════════════════ */
+loadState();
+updateSidebar();
+// Show projects page on first load, or dashboard if project exists
+if (S.currentProjectId && S.projects[S.currentProjectId]) {
+  showPage('dashboard');
+} else {
+  showPage('projects');
+}
+</script>
+</body>
+</html>
